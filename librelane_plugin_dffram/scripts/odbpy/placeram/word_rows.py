@@ -68,25 +68,39 @@ class WordRows(Placeable):
 
     def byte_controls(self):
         byte_count = len(self.words[0].bytes)
+        bank_order = [
+            (range(first, end), cell)
+            for first, end, cells in self.control_groups()
+            for cell in cells
+        ]
+        # A wide top-level buffer placed last can set the width of the entire die.
+        # Try it earlier while preserving the eligible bank rows for every cell.
+        width_order = sorted(
+            bank_order, key=lambda item: -item[1].getMaster().getWidth()
+        )
+        bank_width, bank_controls = self.distribute_bytes(bank_order, byte_count)
+        width, controls = self.distribute_bytes(width_order, byte_count)
+        return controls if width < bank_width else bank_controls
+
+    def distribute_bytes(self, ordered_cells, byte_count):
         controls = [[[] for _ in range(byte_count)] for _ in self.words]
         lane_widths = [[0] * byte_count for _ in self.words]
         row_widths = [0] * len(self.words)
-        for first, end, cells in self.control_groups():
-            for cell in cells:
-                lane = byte_lane(cell, byte_count)
-                if lane is None:
-                    row = min(range(first, end), key=row_widths.__getitem__)
-                    lane = min(range(byte_count), key=lane_widths[row].__getitem__)
-                else:
-                    row = min(
-                        range(first, end),
-                        key=lambda i: (row_widths[i], lane_widths[i][lane]),
-                    )
-                controls[row][lane].append(cell)
-                width = cell.getMaster().getWidth()
-                lane_widths[row][lane] += width
-                row_widths[row] += width
-        return controls
+        for eligible_rows, cell in ordered_cells:
+            lane = byte_lane(cell, byte_count)
+            if lane is None:
+                row = min(eligible_rows, key=row_widths.__getitem__)
+                # The word's clock and select buffers sit just beyond its last byte.
+                lane = byte_count - 1
+            else:
+                row = min(
+                    eligible_rows, key=lambda i: (row_widths[i], lane_widths[i][lane])
+                )
+            controls[row][lane].append(cell)
+            width = cell.getMaster().getWidth()
+            lane_widths[row][lane] += width
+            row_widths[row] += width
+        return max(row_widths), controls
 
     def place(self, row_list, start_row=0):
         if self.layout == "byte":

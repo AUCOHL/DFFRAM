@@ -44,7 +44,10 @@ For example:
 ## Options
 For a single-port RAM, `--word-rows byte` puts one logical word on each
 standard-cell row, keeps shared controls within their bank and places
-byte-specific controls beside the corresponding data. With
+byte-specific controls beside the corresponding data. The word decoders
+sit near the word clock and select buffers at the right of the row. The
+placer compares two orders for allocating controls and chooses the one
+with the smaller peak control width. With
 `--word-rows edge`, shared controls fill the shortest row at its right
 edge. Both layouts use the existing tap spacing and macro halo.
 
