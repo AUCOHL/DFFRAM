@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sipath-dffram"
+version = "0.1.0"
+description = "Import and measure routed DFFRAM macros in siPath"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+dependencies = ["sipath", "PyYAML>=6"]
+
+[project.entry-points."sipath.plugins"]
+dffram = "sipath_dffram"
+
+[project.scripts]
+sipath-dffram = "sipath_dffram.import_run:main"
+
+[tool.setuptools]
+packages = ["sipath_dffram"]
