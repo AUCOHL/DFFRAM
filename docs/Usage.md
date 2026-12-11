@@ -6,7 +6,7 @@ application.
 It places DFFRAM RAM/RF designs in a predetermined structure to avoid a lengthy
 and inefficient manual placement process for RAM.
 
-`dffram.py` is an OpenLane-based flow that performs every step of hardening
+`dffram.py` runs the LibreLane flow that performs every step of hardening
 the RAM modules from elaboration to GDS-II stream out. It incorporates `placeram`.
 
 # Dependencies
@@ -42,6 +42,13 @@ For example:
 
 
 ## Options
+Use `--pack-control-columns` to place right-side RAM control cells across the
+rows occupied by each bank. Use `--compact-read-drivers` to invert the write
+data at each RAM32 bank and restore its polarity in smaller per-bit read
+drivers. The read-driver option applies to single-port SKY130 HD RAMs with
+at least 32 words. Both options are experimental and can be measured
+independently. See the [measured footprints and verification results](../benchmarks/orram/README.md).
+
 For a full list of options, please invoke:
 ```sh
 ./dffram.py --help

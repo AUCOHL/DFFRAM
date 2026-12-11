@@ -20,6 +20,20 @@ all:  ${PATTERN:=.vcd}
 %.vvp: %.v
 	iverilog -o $@ $(IVL_FLAGS) $(DEFINITIONS_FILE) $< 
 
+.PHONY: byte-writes
+byte-writes:
+	@mkdir -p build/tests
+	@set -e; for storage in 0 1; do \
+	    for circuit in standard inverting; do \
+	        defines=""; if [ "$$circuit" = inverting ]; then defines=-DDFFRAM_COMPACT_READ; fi; \
+	        compiled="build/tests/byte-writes-$$storage-$$circuit.vvp"; \
+	        iverilog -g2005 $(IVL_FLAGS) $$defines -s byte_writes \
+	            -Pbyte_writes.USE_LATCH=$$storage -o "$$compiled" \
+	            tests/byte_writes.v $(DEFINITIONS_FILE) ../models/ram/model.v; \
+	        vvp "$$compiled"; \
+	    done; \
+	done
+
 # $$ = delayed evaluation
 lint: ${PATTERN}.v
 	iverilog -Wall -s $(PATTERN) -DUNIT_DELAY="#1" $(IVL_FLAGS) $(PATTERN).v 2> lint.rpt

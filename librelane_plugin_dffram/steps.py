@@ -33,6 +33,12 @@ class PlaceRAM(OdbpyStep):
             "The set of building blocks being used.",
             default="ram",
         ),
+        Variable(
+            "PACK_CONTROL_COLUMNS",
+            bool,
+            "Distribute right-side RAM control cells across occupied rows.",
+            default=False,
+        ),
     ]
 
     def get_script_path(self):
@@ -46,6 +52,8 @@ class PlaceRAM(OdbpyStep):
             self.config["RAM_SIZE"],
         ]
         raw.insert(raw.index("placeram"), "-m")
+        if self.config["PACK_CONTROL_COLUMNS"]:
+            raw.append("--pack-control-columns")
         return raw
 
     def run(self, state_in, **kwargs):

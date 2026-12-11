@@ -162,7 +162,12 @@ module RAM32 #( parameter    USE_LATCH=1,
     wire [(WSIZE*8-1):0]    Do0_pre[1:0];
     wire [(WSIZE*8-1):0]    Di0_buf;
 
+`ifdef DFFRAM_COMPACT_READ
+    // Store the complement once per bank. Each selected read driver inverts it back.
+    DFFRAM_DATA_INV DIBUF[(WSIZE*8-1):0] (.X(Di0_buf), .A(Di0));
+`else
     CLKBUF_16  DIBUF[(WSIZE*8-1):0] (.X(Di0_buf), .A(Di0));
+`endif
     
     
     CLKBUF_2   WEBUF[(WSIZE-1):0]   (.X(WE0_buf), .A(WE0));

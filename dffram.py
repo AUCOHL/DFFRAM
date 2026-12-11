@@ -48,6 +48,16 @@ from librelane.flows import cloup_flow_opts, Flow
     help="Minimum height in µm",
 )
 @cloup.option("--latch/--dff", default=True, help="Whether to use latches or dffs")
+@cloup.option(
+    "--pack-control-columns",
+    is_flag=True,
+    help="Distribute right-side RAM control cells across occupied rows (experimental).",
+)
+@cloup.option(
+    "--compact-read-drivers",
+    is_flag=True,
+    help="Use inverting read drivers in single-port SKY130 HD RAM banks (experimental).",
+)
 @cloup_flow_opts(accept_config_files=False)
 @cloup.argument("size", default="32x32", nargs=1)
 def main(
@@ -69,6 +79,8 @@ def main(
     flow_name,
     pdk_root,
     latch,
+    pack_control_columns,
+    compact_read_drivers,
     **kwargs,
 ):
     if variant == "DEFAULT":
@@ -101,6 +113,18 @@ def main(
     words = int(m[1])
     word_width = int(m[2])
     word_width_bytes = word_width // 8
+
+    if compact_read_drivers and (
+        pdk not in ("sky130A", "sky130B")
+        or scl != "sky130_fd_sc_hd"
+        or building_blocks != "ram"
+        or variant is not None
+        or words < 32
+    ):
+        err(
+            "--compact-read-drivers requires a single-port SKY130 HD RAM of at least 32 words."
+        )
+        exit(os.EX_USAGE)
 
     if os.getenv("FORCE_ACCEPT_SIZE") != 1:
         if (
@@ -161,6 +185,12 @@ def main(
             "STD_CELL_LIBRARY": scl,
             "RAM_SIZE": size,
             "BUILDING_BLOCKS": building_blocks,
+            "PACK_CONTROL_COLUMNS": pack_control_columns,
+            **(
+                {"VERILOG_DEFINES": ["DFFRAM_COMPACT_READ"]}
+                if compact_read_drivers
+                else {}
+            ),
             "VERILOG_FILES": [
                 block_definitions_used,
                 bb_used,

@@ -194,7 +194,11 @@ module BYTE #(  parameter   USE_LATCH=1)(
                 sky130_fd_sc_hd__dfxtp_1 STORAGE ( .D(Di0[i]), .Q(Q_WIRE[i]), .CLK(GCLK) );
             else 
                 sky130_fd_sc_hd__dlxtp_1 STORAGE (.Q(Q_WIRE[i]), .D(Di0[i]), .GATE(GCLK) );
+`ifdef DFFRAM_COMPACT_READ
+            sky130_fd_sc_hd__einvn_0 OBUF0 ( .A(Q_WIRE[i]), .Z(Do0[i]), .TE_B(SEL0_B) );
+`else
             sky130_fd_sc_hd__ebufn_2 OBUF0 ( .A(Q_WIRE[i]), .Z(Do0[i]), .TE_B(SEL0_B) );
+`endif
         end
     endgenerate 
   
@@ -315,6 +319,12 @@ module CLKBUF_16 (input A, output X);
 sky130_fd_sc_hd__clkbuf_16 __cell__ (.A(A), .X(X));
 
 endmodule
+
+`ifdef DFFRAM_COMPACT_READ
+module DFFRAM_DATA_INV (input A, output X);
+    sky130_fd_sc_hd__inv_16 __cell__ (.A(A), .Y(X));
+endmodule
+`endif
 
 module DIODE (input DIODE);
 
