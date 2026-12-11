@@ -11,8 +11,9 @@ congestion. The measurements use the full macro footprint, including DFFRAM's ha
 
 The upstream default branch and latest release both point to `ba52684`
 from 10 November 2025. Bank-select timing, 1RW1R wiring and GF180 decoding
-have open fixes. The two experimental compiler options and the siPath
-plugin described here are changes on this branch.
+have open fixes. This branch adds two experimental compiler options. The
+siPath hard-macro plugin is under review in the siPath repository.
+[siPath plugin PR](https://github.com/shalan/sipath/pull/216) ·
 [Upstream release](https://github.com/AUCOHL/DFFRAM/releases/tag/2025.11.10) ·
 [Open pull requests](https://github.com/AUCOHL/DFFRAM/pulls)
 
@@ -54,12 +55,15 @@ The downloaded release tarball had SHA-256
 
 ## Density and closure
 
-The comparison uses `sky130A/sky130_fd_sc_hd`, one read/write port, eight
-write enables, and 64 data bits. Density is `words × 64 × 1,000,000 /
-(die width in µm × die height in µm)`. The DFFRAM dimensions come from
-the **second** PlaceRAM pass. ORRAM dimensions come from the die rectangle
-after generating its placed netlist. The ORRAM sweep covers mux ratios 1, 2 and
-4 for each storage type and capacity. The CSV records the individual outlines.
+The paper-size sweep uses `sky130A/sky130_fd_sc_hd`, one read/write port,
+eight write enables, and 64 data bits. Density is `words × data bits ×
+1,000,000 / (die width in µm × die height in µm)`.
+
+**The 49 sweep measurements are post-placement.** For DFFRAM we measured
+the die after its second PlaceRAM pass. For ORRAM we measured the die after
+generating its placed netlist, testing mux ratios 1, 2 and 4. The CSV's
+`stage` column distinguishes these measurements from die dimensions read
+from a routed macro's LEF.
 [Measured outlines](./outlines.csv)
 
 We ran latch configurations for both generators. Densities are in bits/mm²,
@@ -106,6 +110,11 @@ circuit change from placement.
 | Packed controls alone | 785.22 × 437.92 | 23,823 |
 | Packed controls and smaller read drivers | 688.62 × 437.92 | **27,165** |
 
+At 1 KiB the **81.7% gain is a post-placement comparison** between two
+DFFRAM runs. The 32,161 bits/mm² local ORRAM result also has a routed LEF.
+The DFFRAM runs at this size yielded placement and congestion evidence.
+A routed-to-routed comparison at 128 × 64 remains open.
+
 With both options enabled the DFF variant reaches 25,134 bits/mm², against
 ORRAM's published 28,168 for 1 KiB. The combined latch candidate needs
 another 13.9% reduction in die area to reach the paper's latch density.
@@ -117,16 +126,38 @@ trial in the fourth iteration. The combined 1 KiB trial ended at global
 routing. A routable read-bus layout and lower control fanout are the next
 constraints to address before reducing the footprint further.
 
-For a smaller **32 × 32 latch** instance both candidates completed the
-LibreLane 2.4.2 flow through GDS and LVS at a 16.5 ns target. The second
-candidate saves a further 20.1% of die area at this size. Each had zero
-detailed-router violations, Magic DRC errors, XOR differences and Netgen LVS
-errors. Electrical and antenna closure are still open.
+### Routed footprints at 32 × 32
 
-| 32 × 32 candidate | Bits/mm² | Worst setup / hold slack (ns) | Antenna pins | Max slew / max cap violations |
-| --- | ---: | ---: | ---: | ---: |
-| Packed controls | 22,270 | +2.066 / +0.797 | 3 | 1,376 / 681 |
-| Packed controls and smaller read drivers | 27,877 | +1.909 / +1.053 | 2 | 1,323 / 1,028 |
+At **32 words × 32 bits (128 bytes)** both generators completed routing.
+We read each macro's width and height from the exported LEF and verified
+32 data inputs, 32 data outputs, five address pins and four byte enables.
+All six configurations use latch storage, one read/write port and the same
+SKY130 HD library. This capacity is below the paper's 512-byte starting point.
+
+| Generator and configuration | Routed LEF width × height (µm) | Bits/mm² |
+| --- | ---: | ---: |
+| DFFRAM release | 401.58 × 136.00 | 18,749 |
+| DFFRAM packed controls | 402.50 × 114.24 | 22,270 |
+| DFFRAM packed controls and smaller read drivers | 321.54 × 114.24 | **27,877** |
+| ORRAM, mux 1 | 363.86 × 92.48 | **30,431** |
+| ORRAM, mux 2 | 725.88 × 48.96 | 28,813 |
+| ORRAM, mux 4 | 1,433.82 × 27.20 | 26,256 |
+
+DFFRAM gained **48.7% in routed density** over the release at this size.
+Its best result is 8.4% below ORRAM's densest configuration. OpenROAD's
+`design_is_routed` returned true for all three ORRAM runs. Equivalent
+extracted timing, antenna, DRC and LVS checks are still open for ORRAM.
+
+All three DFFRAM runs used LibreLane 2.4.2 at a 16.5 ns target and completed
+GDS stream-out. Each had zero detailed-router violations, Magic DRC errors,
+XOR differences and Netgen LVS errors. Electrical and antenna closure are
+still open.
+
+| DFFRAM configuration | Worst setup / hold slack (ns) | Antenna pins | Max slew / max cap violations |
+| --- | ---: | ---: | ---: |
+| Release | +1.924 / +1.009 | 2 | 1,368 / 697 |
+| Packed controls | +2.066 / +0.797 | 3 | 1,376 / 681 |
+| Packed controls and smaller read drivers | +1.909 / +1.053 | 2 | 1,323 / 1,028 |
 
 All 16 byte-write masks, disabled writes and reads of both banks passed on
 RAM32 with latches and with flip-flops, for both read circuits.
@@ -192,7 +223,7 @@ KLayout DRC and Magic/Netgen LVS. Both passed, as did extracted setup, hold
 and annotation. siPath's verification verdict was **failed** with one antenna
 violation, 1,309 slew violations, 1,026 capacitance violations, and 32 fanout
 violations. These results apply to the child on this branch.
-[Plugin and commands](../../integrations/sipath/README.md) ·
+[Plugin and commands](https://github.com/shalan/sipath/blob/feeac199929ba48d5930f7eabfd1e5aae58bc47b/plugins/dffram/README.md) ·
 [siPath revision](https://github.com/shalan/sipath/tree/95ac1b8b747b42316575a00564494236d0620f4b)
 
 ## Reproduce the measurements
@@ -236,6 +267,8 @@ WORDS=128 USE_LATCH=1 COLUMN_MUX=1 openroad -threads 2 -no_init -exit benchmarks
 Use `WORDS` of 64, 128, 256, 512 or 1024, `USE_LATCH` of 0 or 1, and
 `COLUMN_MUX` of 1, 2 or 4. Setting `ROUTED_LEF` to an output path invokes
 the native routing and LEF export. The ordinary sweep stops at placement.
+For the 32 × 32 routed comparison, set `WORDS=32`, `BITS=32`,
+`USE_LATCH=1`, and a distinct `ROUTED_LEF` filename for each mux ratio.
 
 Run the bank-select test against either checkout's structural models from
 that checkout's root. Set `TB` to the path to this branch's test file and

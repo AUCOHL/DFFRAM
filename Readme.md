@@ -92,7 +92,8 @@ routing, extraction and layout verification steps.
 
 The optional siPath plugin builds and imports single-port SKY130 HD RAMs as
 hard-macro children. It measures the physical storage and die outline before
-running siPath's verification flow. [Plugin and commands](./integrations/sipath/README.md)
+running siPath's verification flow. [Plugin and commands](https://github.com/shalan/sipath/blob/feeac199929ba48d5930f7eabfd1e5aae58bc47b/plugins/dffram/README.md) ·
+[siPath plugin PR](https://github.com/shalan/sipath/pull/216)
 
 ## File Structure
 
