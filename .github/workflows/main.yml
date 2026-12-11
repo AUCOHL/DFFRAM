@@ -39,6 +39,7 @@ jobs:
     runs-on: ubuntu-24.04
     needs: [lint_models]
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { count: "8", width: "32", variant: "DEFAULT" }
@@ -62,14 +63,16 @@ jobs:
         run: |
           sudo apt-get install -y iverilog
       - name: Run Verification
+        env:
+          IVERILOG_DUMPER: none
         run: |
           variant_postfix=
           if [ "${{ matrix.variant }}" != "DEFAULT" ]; then
             variant_postfix="_${{ matrix.variant }}"
           fi
           export PATTERN=tb_RAM${{ matrix.count }}x${{ matrix.width }}$variant_postfix
-          cd verification/
-          /bin/bash -c "! make | grep -c FATAL"
+          make -C verification > "$RUNNER_TEMP/rtl.log" || { tail -n 25 "$RUNNER_TEMP/rtl.log"; exit 1; }
+          grep -F '>> Test Passed! <<' "$RUNNER_TEMP/rtl.log"
   harden:
     name: Harden (${{ matrix.count }}x${{ matrix.width }}_${{ matrix.variant }})
     runs-on: ubuntu-24.04
@@ -119,6 +122,16 @@ jobs:
           "
 
           echo "PRODUCTS_PATH=$(echo products/*)" >> $GITHUB_ENV
+      - name: Simulate compact RTL and final routed gates (single-port x32)
+        if: matrix.width == '32' && matrix.variant == 'DEFAULT'
+        env:
+          WORDS: ${{ matrix.count }}
+        run: |
+          sudo apt-get install -y iverilog
+          top="RAM$WORDS"
+          export PDK_ROOT="$(jq -er .PDK_ROOT build/*/"$top"/runs/*/resolved.json)"
+          make -C verification rtl-x32
+          make -C verification gate-level ROUTED_NETLIST="$PWD/$PRODUCTS_PATH/nl/$top.nl.v"
       # - name: Upload Build Folder [TEMP]
       #   uses: actions/upload-artifact@v3
       #   if: always()

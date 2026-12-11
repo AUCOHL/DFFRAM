@@ -4,7 +4,7 @@ For **32-bit words**, the byte-local placer with compact read drivers
 and registered bank select reached **31,636 routed bits/mm² at 128 × 32**
 and **31,841 at 256 × 32 (1 KiB)**. The best native ORRAM routed LEFs
 measure 31,399 and 31,674 respectively. All four DFFRAM byte-local runs at
-these depths, including the branch circuit and the registered overlay,
+these depths, using the release and registered bank-select circuits,
 exported GDS and passed detailed-route DRC, Magic DRC, XOR and Netgen LVS.
 The separate 32-bit comparison covers 32 bytes through 8 KiB and records
 remaining timing, electrical and antenna violations.
@@ -205,9 +205,13 @@ passed detailed-route DRC, Magic DRC, XOR and Netgen LVS, and reported
 and 1,025 capacitance violations remained. The footprint table identifies
 the registered word-row result separately.
 
-Larger synchronous macros, disabled reads, and the independent
-1RW1R wiring and GF180 decoder fixes still need qualification. For a
-competitive result, give both macros the same read latency, PVT, target
+The single-port registered 32-, 128- and 256-word byte-local latch macros
+also passed full byte-mask, disabled-cycle and sampled-read tests on the
+structural RTL and final routed gate netlists. Larger routed memories,
+the separate 1RW1R variant and the GF180 decoder still need qualification.
+[Single-port functional results](./x32.md#rtl-and-routed-gate-level-simulation)
+
+For a competitive result, give both macros the same read latency, PVT, target
 clock, activity, I/O loads, routing layers, taps and power-grid requirements.
 Report DRC, LVS, antenna, worst setup/hold slack, energy per read/write and
 runtime alongside the footprint. Automating the 64-word configuration would
@@ -236,7 +240,7 @@ For the 32 × 32 candidate with both options, a second siPath run used
 KLayout DRC and Magic/Netgen LVS. Both passed, as did extracted setup, hold
 and annotation. siPath's verification verdict was **failed** with one antenna
 violation, 1,309 slew violations, 1,026 capacitance violations, and 32 fanout
-violations. These results apply to the child on this branch.
+violations. These results apply to the child with the release bank-select circuit.
 [Plugin and commands](https://github.com/shalan/sipath/blob/shalan/dffram-plugin/plugins/dffram/README.md) ·
 [siPath revision](https://github.com/shalan/sipath/tree/95ac1b8b747b42316575a00564494236d0620f4b)
 

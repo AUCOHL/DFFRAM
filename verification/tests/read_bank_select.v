@@ -13,30 +13,38 @@ module read_bank_select #(parameter USE_LATCH = 1, parameter WORDS = 32);
     reg [$clog2(WORDS)-1:0] addr = 0;
     reg [31:0] din = 0;
     wire [31:0] dout;
+    integer addr_bit;
 
     always #50 clk = ~clk;
 
-    `DFFRAM_TEST_RAM #(.WSIZE(4), .USE_LATCH(USE_LATCH)) dut (
+    `DFFRAM_TEST_RAM
+`ifndef DFFRAM_GATE_LEVEL
+    #(.WSIZE(4), .USE_LATCH(USE_LATCH))
+`endif
+    dut (
         .CLK(clk), .EN0(1'b1), .WE0(we), .A0(addr), .Di0(din), .Do0(dout)
     );
 
     initial begin
-        // Set up each write before the low phase, including for latch storage.
-        @(posedge clk); #10;
-        addr = 0; din = 32'h12345678; we = 4'hf;
-        @(posedge clk); #10;
-        addr = WORDS/2; din = 32'h87654321;
-        @(posedge clk); #10;
-        addr = 0; we = 0;
-        @(posedge clk); #20;
-        if (dout !== 32'h12345678) $fatal(1, "First word read as %h", dout);
+        for (addr_bit = 0; addr_bit < $clog2(WORDS); addr_bit = addr_bit+1) begin
+            // Set up each write before the low phase, including for latch storage.
+            @(posedge clk); #20;
+            addr = 0; din = 32'h12345678; we = 4'hf;
+            @(posedge clk); #20;
+            addr = 1 << addr_bit; din = 32'h87654321;
+            @(posedge clk); #20;
+            addr = 0; we = 0;
+            @(posedge clk); #20;
+            if (dout !== 32'h12345678) $fatal(1, "First word read as %h", dout);
 
-        // Change banks within the same clock cycle as the sampled read.
-        addr = WORDS/2; #20;
-        if (dout !== 32'h12345678) $fatal(1, "Read changed before the next edge to %h", dout);
-        @(posedge clk); #20;
-        if (dout !== 32'h87654321) $fatal(1, "Second word read as %h", dout);
-        $display("Bank-select read passed");
+            addr = 1 << addr_bit; #20;
+            if (dout !== 32'h12345678) $fatal(1, "Address bit %0d changed the sampled read to %h", addr_bit, dout);
+            @(negedge clk); #20;
+            if (dout !== 32'h12345678) $fatal(1, "Address bit %0d changed the read in the low phase to %h", addr_bit, dout);
+            @(posedge clk); #20;
+            if (dout !== 32'h87654321) $fatal(1, "Second word read as %h", dout);
+        end
+        $display("RAM%0dx32 bank-select read passed (%0d address bits)", WORDS, $clog2(WORDS));
         $finish;
     end
 endmodule
