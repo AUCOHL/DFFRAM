@@ -22,11 +22,16 @@ def measure(run):
     x0, y0, x1, y1 = map(Decimal, metrics["design__die__bbox"].split())
     w, h = x1 - x0, y1 - y0
     latch = dict(p.split("=") for p in config["SYNTH_PARAMETERS"])["USE_LATCH"]
+    placement_options = []
+    if config.get("PACK_CONTROL_COLUMNS"):
+        placement_options.append("packed")
+    if config.get("BALANCE_MUX_ROWS"):
+        placement_options.append("balanced_mux")
     return (
         words,
         bits,
         {"0": "dff", "1": "latch"}[latch],
-        "packed" if config.get("PACK_CONTROL_COLUMNS") else "default",
+        "_".join(placement_options) or "default",
         (
             "inverting"
             if "DFFRAM_COMPACT_READ" in (config.get("VERILOG_DEFINES") or [])

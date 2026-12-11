@@ -47,6 +47,7 @@ class Placer:
         fill_cell_data,
         tap_distance,
         pack_control_columns=False,
+        balance_mux_rows=False,
     ):
         # Initialize Database
         self.ord_tech = Tech()
@@ -123,7 +124,7 @@ class Placer:
             self.hierarchy = DFFRF(self.instances)
         else:
             self.hierarchy = data.create_hierarchy(
-                self.instances, word_count, pack_control_columns
+                self.instances, word_count, pack_control_columns, balance_mux_rows
             )
 
         self.fill_cell_data = fill_cell_data
@@ -215,6 +216,7 @@ def check_readable(file):
 @click.option("--output-def", type=str, required=False, default=None)
 @click.option("-s", "--size", required=True, help="RAM Size (ex. 8x32, 16x32…)")
 @click.option("--pack-control-columns", is_flag=True)
+@click.option("--balance-mux-rows", is_flag=True)
 @click.option(
     "-r",
     "--represent",
@@ -245,6 +247,7 @@ def cli(
     building_blocks,
     odb_in,
     pack_control_columns,
+    balance_mux_rows,
 ):
     pdk, scl, blocks = building_blocks.split(":")
     platform_tech_file = os.path.join(".", "platforms", pdk, scl, "tech.yml")
@@ -289,6 +292,7 @@ def cli(
         fill_cell_data,
         tap_distance,
         pack_control_columns,
+        balance_mux_rows,
     )
 
     if represent is not None:

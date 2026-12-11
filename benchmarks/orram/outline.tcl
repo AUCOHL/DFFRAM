@@ -2,6 +2,7 @@
 # Run in OpenROAD with PDK_ROOT, WORDS, USE_LATCH and COLUMN_MUX set.
 # BITS defaults to the 64-bit width in the paper.
 # Set ROUTED_LEF to a filename to run the native router and export an abstract.
+# Set BEHAVIORAL_VERILOG to export the behavioral model of the same configuration.
 set scl sky130_fd_sc_hd
 set libdir [file join $::env(PDK_ROOT) sky130A libs.ref $scl]
 read_liberty $libdir/lib/${scl}__tt_025C_1v80.lib
@@ -13,6 +14,9 @@ if {[info exists ::env(BITS)]} { set bits $::env(BITS) }
 set options [list -word_size $bits -num_words $::env(WORDS) -rw_ports 1 -mask_size 8 \
     -column_mux_ratio $::env(COLUMN_MUX) -use_latch $::env(USE_LATCH) \
     -tapcell ${scl}__tapvpwrvgnd_1 -max_tap_dist 15]
+if {[info exists ::env(BEHAVIORAL_VERILOG)]} {
+    lappend options -write_behavioral_verilog $::env(BEHAVIORAL_VERILOG)
+}
 if {[info exists ::env(ROUTED_LEF)]} {
     generate_ram {*}$options -routing_layer {met1 0.48} -ver_layer {met2 0.48 40} \
         -hor_layer {met3 0.48 20} -filler_cells [list ${scl}__fill_1 ${scl}__fill_2 ${scl}__fill_4 ${scl}__fill_8]

@@ -453,7 +453,12 @@ class Slice_16(LRPlaceable):  # A Slice_16 is defined as 2 RAM8 slices (16 words
 
 
 class Block(LRPlaceable):  # A block is defined as 4 slices (32 words)
-    def __init__(self, instances: List[Instance], pack_control_columns: bool = False):
+    def __init__(
+        self,
+        instances: List[Instance],
+        pack_control_columns: bool = False,
+        balance_mux_rows: bool = False,
+    ):
         super().__init__(pack_control_columns)
         raw_blocks: Dict[int, List[Instance]] = {}
         raw_domuxes: Dict[int, List[Instance]] = {}
@@ -496,7 +501,9 @@ class Block(LRPlaceable):  # A block is defined as 4 slices (32 words)
         self.blocks = d2a(
             {k: Slice_16(v, pack_control_columns) for k, v in raw_blocks.items()}
         )
-        self.domuxes = d2a({k: Mux(v) for k, v in raw_domuxes.items()})
+        self.domuxes = d2a(
+            {k: Mux(v, balance_mux_rows) for k, v in raw_domuxes.items()}
+        )
 
     def place(self, row_list: List[Row], start_row: int = 0):
         def place_horizontal_elements(start_row: int):
@@ -544,6 +551,7 @@ class HigherLevelPlaceable(LRPlaceable):
         instances: List[Instance],
         block_size: int,
         pack_control_columns: bool = False,
+        balance_mux_rows: bool = False,
     ):
         super().__init__(pack_control_columns)
         raw_blocks: Dict[int, List[Instance]] = {}
@@ -591,11 +599,15 @@ class HigherLevelPlaceable(LRPlaceable):
 
         self.blocks = d2a(
             {
-                k: create_hierarchy(v, block_size, pack_control_columns)
+                k: create_hierarchy(
+                    v, block_size, pack_control_columns, balance_mux_rows
+                )
                 for k, v in raw_blocks.items()
             }
         )
-        self.domuxes = d2a({k: Mux(v) for k, v in raw_domuxes.items()})
+        self.domuxes = d2a(
+            {k: Mux(v, balance_mux_rows) for k, v in raw_domuxes.items()}
+        )
 
     def place(self, row_list: List[Row], start_row: int = 0):
         def symmetrically_placeable():
@@ -662,14 +674,16 @@ class HigherLevelPlaceable(LRPlaceable):
         return len(self.blocks) * (self.blocks[0].word_count())
 
 
-def create_hierarchy(instances, word_count, pack_control_columns=False):
+def create_hierarchy(
+    instances, word_count, pack_control_columns=False, balance_mux_rows=False
+):
     hierarchy = None
     if word_count == 1:
         hierarchy = Word(instances)
     elif word_count == 8:
         hierarchy = Slice(instances)
     elif word_count == 32:
-        hierarchy = Block(instances, pack_control_columns)
+        hierarchy = Block(instances, pack_control_columns, balance_mux_rows)
     else:
         """
         I derived this equation based on the structure we have.
@@ -684,5 +698,7 @@ def create_hierarchy(instances, word_count, pack_control_columns=False):
             return 32 * (4 ** math.ceil(math.log2(x / 128) / 2))
 
         block_size = f(word_count)
-        hierarchy = HigherLevelPlaceable(instances, block_size, pack_control_columns)
+        hierarchy = HigherLevelPlaceable(
+            instances, block_size, pack_control_columns, balance_mux_rows
+        )
     return hierarchy

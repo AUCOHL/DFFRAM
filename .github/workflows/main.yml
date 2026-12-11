@@ -16,7 +16,9 @@ jobs:
         run: |
           sudo apt-get install -y iverilog
       - name: Verify single-port SKY130 byte writes
-        run: make -C verification byte-writes
+        run: |
+          make -C verification byte-writes
+          make -C verification byte-writes BYTE_WRITE_WORDS=256
       - name: Verify
         run: |
           cd verification

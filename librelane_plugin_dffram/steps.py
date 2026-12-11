@@ -39,6 +39,12 @@ class PlaceRAM(OdbpyStep):
             "Distribute right-side RAM control cells across occupied rows.",
             default=False,
         ),
+        Variable(
+            "BALANCE_MUX_ROWS",
+            bool,
+            "Distribute output muxes and their input diodes across two rows.",
+            default=False,
+        ),
     ]
 
     def get_script_path(self):
@@ -54,6 +60,8 @@ class PlaceRAM(OdbpyStep):
         raw.insert(raw.index("placeram"), "-m")
         if self.config["PACK_CONTROL_COLUMNS"]:
             raw.append("--pack-control-columns")
+        if self.config["BALANCE_MUX_ROWS"]:
+            raw.append("--balance-mux-rows")
         return raw
 
     def run(self, state_in, **kwargs):

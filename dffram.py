@@ -54,6 +54,11 @@ from librelane.flows import cloup_flow_opts, Flow
     help="Distribute right-side RAM control cells across occupied rows (experimental).",
 )
 @cloup.option(
+    "--balance-mux-rows",
+    is_flag=True,
+    help="Distribute output muxes and their input diodes across two rows (experimental).",
+)
+@cloup.option(
     "--compact-read-drivers",
     is_flag=True,
     help="Use inverting read drivers in single-port SKY130 HD RAM banks (experimental).",
@@ -78,8 +83,10 @@ def main(
     min_height,
     flow_name,
     pdk_root,
+    config_override_strings,
     latch,
     pack_control_columns,
+    balance_mux_rows,
     compact_read_drivers,
     **kwargs,
 ):
@@ -186,6 +193,7 @@ def main(
             "RAM_SIZE": size,
             "BUILDING_BLOCKS": building_blocks,
             "PACK_CONTROL_COLUMNS": pack_control_columns,
+            "BALANCE_MUX_ROWS": balance_mux_rows,
             **(
                 {"VERILOG_DEFINES": ["DFFRAM_COMPACT_READ"]}
                 if compact_read_drivers
@@ -216,6 +224,7 @@ def main(
         },
         design_dir=os.path.abspath(build_dir),
         pdk_root=pdk_root,
+        config_override_strings=config_override_strings,
     )
 
     final_state = dffram_flow.start(
