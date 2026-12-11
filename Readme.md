@@ -113,9 +113,10 @@ running siPath's verification flow. [Plugin and commands](https://github.com/sha
 
 # Comparisons
 
-For the 64-bit SKY130 comparison, including measured die outlines,
-experimental placement and read-driver options, and their verification status, see
-the [ORRAM benchmark](./benchmarks/orram/README.md).
+The SKY130 comparison with ORRAM covers 32-bit memories including the
+256 × 32 (1 KiB) macro, and a separate reproduction of the paper's 64-bit
+configurations. Results include die area, routing stage and verification.
+[32-bit comparison](./benchmarks/orram/x32.md) · [Paper-size comparison](./benchmarks/orram/README.md)
 
 The following historical comparison uses 32-bit words.
 

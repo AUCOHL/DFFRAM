@@ -1,5 +1,12 @@
 # DFFRAM and ORRAM on SKY130
 
+For **32-bit words**, putting each word on one row raises the 128 × 32
+latch macro from 26,719 to 31,715 placed bits/mm² on the same compact
+read circuit. ORRAM's densest 128 × 32 routed LEF measures 31,399.
+The 1 KiB macro is **256 × 32**. The separate 32-bit comparison spans
+32 bytes through 8 KiB and records the routing stage and physical checks.
+[32-bit results and routed footprints](./x32.md)
+
 **Status on 11 December 2026.** At 128 × 64 bits, the released DFFRAM
 latch configuration reproduces the paper's 14,951 bits/mm² with the custom
 placer enabled. Packing the right-side control cells raises the placed density
@@ -11,7 +18,8 @@ congestion. The measurements use the full macro footprint, including DFFRAM's ha
 
 The upstream default branch and latest release both point to `ba52684`
 from 10 November 2025. Bank-select timing, 1RW1R wiring and GF180 decoding
-have open fixes. This branch adds two experimental compiler options. The
+have open fixes. The 64-bit study below evaluates the control-packing and
+read-driver options. The 32-bit study also evaluates word-row placement. The
 siPath hard-macro plugin is under review in the siPath repository.
 [siPath plugin PR](https://github.com/shalan/sipath/pull/216) ·
 [Upstream release](https://github.com/AUCOHL/DFFRAM/releases/tag/2025.11.10) ·
@@ -59,7 +67,7 @@ The paper-size sweep uses `sky130A/sky130_fd_sc_hd`, one read/write port,
 eight write enables, and 64 data bits. Density is `words × data bits ×
 1,000,000 / (die width in µm × die height in µm)`.
 
-**The 49 sweep measurements are post-placement.** For DFFRAM we measured
+**The 49 measurements in the 64-bit sweep are post-placement.** For DFFRAM we measured
 the die after its second PlaceRAM pass. For ORRAM we measured the die after
 generating its placed netlist, testing mux ratios 1, 2 and 4. The CSV's
 `stage` column distinguishes these measurements from die dimensions read

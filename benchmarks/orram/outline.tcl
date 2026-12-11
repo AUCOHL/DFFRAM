@@ -3,6 +3,8 @@
 # BITS defaults to the 64-bit width in the paper.
 # Set ROUTED_LEF to a filename to run the native router and export an abstract.
 # Set BEHAVIORAL_VERILOG to export the behavioral model of the same configuration.
+# Set CELL_AREAS to export instance counts and summed physical area by master.
+# ORRAM_CELLS can specify the native list of role/master pairs.
 set scl sky130_fd_sc_hd
 set libdir [file join $::env(PDK_ROOT) sky130A libs.ref $scl]
 read_liberty $libdir/lib/${scl}__tt_025C_1v80.lib
@@ -17,6 +19,9 @@ set options [list -word_size $bits -num_words $::env(WORDS) -rw_ports 1 -mask_si
 if {[info exists ::env(BEHAVIORAL_VERILOG)]} {
     lappend options -write_behavioral_verilog $::env(BEHAVIORAL_VERILOG)
 }
+if {[info exists ::env(ORRAM_CELLS)]} {
+    lappend options -cells $::env(ORRAM_CELLS)
+}
 if {[info exists ::env(ROUTED_LEF)]} {
     generate_ram {*}$options -routing_layer {met1 0.48} -ver_layer {met2 0.48 40} \
         -hor_layer {met3 0.48 20} -filler_cells [list ${scl}__fill_1 ${scl}__fill_2 ${scl}__fill_4 ${scl}__fill_8]
@@ -26,6 +31,9 @@ if {[info exists ::env(ROUTED_LEF)]} {
     }
 } else {
     generate_ram_netlist {*}$options
+}
+if {[info exists ::env(CELL_AREAS)]} {
+    source [file join [file dirname [info script]] cell_areas.tcl]
 }
 
 set box [[ord::get_db_block] getDieArea]
