@@ -8,7 +8,17 @@ BYTE_WRITE_CIRCUITS = $(if $(filter 8,$(BYTE_WRITE_WORDS)),standard,standard inv
 WORDS ?= 128
 USE_LATCH ?= 1
 MASK_PASSES ?= 16
+VARIANT ?= DEFAULT
+GATE_NETLIST ?= $(ROUTED_NETLIST)
 CELL_MODELS = $(PDK_ROOT)/$(PDK)/libs.ref/$(SCL)/verilog
+ifeq ($(VARIANT),1RW1R)
+X32_TOP = RAM$(WORDS)_1RW1R
+X32_BENCHES = dual_port_reads
+else ifeq ($(VARIANT),DEFAULT)
+X32_TOP = RAM$(WORDS)
+X32_BENCHES = read_bank_select byte_writes
+X32_RTL_FLAGS = -DDFFRAM_COMPACT_READ
+endif
 export PDK_ROOT
 
 INCLUDE_PATHS=../platforms/${PDK}/${SCL}
@@ -43,22 +53,23 @@ byte-writes:
 	done
 
 .PHONY: rtl-x32 gate-level
-rtl-x32: DUT_FLAGS = -DDFFRAM_COMPACT_READ
+rtl-x32: DUT_FLAGS = $(X32_RTL_FLAGS)
 rtl-x32: DUT_SOURCES = "$(DEFINITIONS_FILE)" ../models/ram/model.v
 gate-level: DUT_FLAGS = -DDFFRAM_GATE_LEVEL
-gate-level: DUT_SOURCES = "$(ROUTED_NETLIST)"
+gate-level: DUT_SOURCES = "$(GATE_NETLIST)"
 rtl-x32 gate-level:
 	@set -eu; \
-	if [ "$@" = gate-level ] && [ ! -f "$(ROUTED_NETLIST)" ]; then \
-	    echo "Set ROUTED_NETLIST to the final routed RAM$(WORDS).nl.v file." >&2; exit 2; \
+	if [ -z "$(X32_TOP)" ]; then echo "Use VARIANT=DEFAULT or VARIANT=1RW1R." >&2; exit 2; fi; \
+	if [ "$@" = gate-level ] && [ ! -f "$(GATE_NETLIST)" ]; then \
+	    echo "Set GATE_NETLIST to the $(X32_TOP) gate-level Verilog netlist." >&2; exit 2; \
 	fi; \
 	image=$$(mktemp "$${TMPDIR:-/tmp}/dffram-x32.XXXXXX"); \
 	trap 'rm -f "$$image"' EXIT; \
-	for bench in read_bank_select byte_writes; do \
+	for bench in $(X32_BENCHES); do \
 	    mask_param=""; \
 	    if [ "$$bench" = byte_writes ]; then mask_param="-Pbyte_writes.MASK_PASSES=$(MASK_PASSES)"; fi; \
 	    iverilog -g2005 -DFUNCTIONAL $(DUT_FLAGS) -I "$(CELL_MODELS)" -s "$$bench" \
-	        -DDFFRAM_TEST_RAM=RAM$(WORDS) "-P$$bench.WORDS=$(WORDS)" \
+	        -DDFFRAM_TEST_RAM=$(X32_TOP) "-P$$bench.WORDS=$(WORDS)" \
 	        "-P$$bench.USE_LATCH=$(USE_LATCH)" $$mask_param -o "$$image" \
 	        "$(CELL_MODELS)/primitives.v" "tests/$$bench.v" $(DUT_SOURCES); \
 	    vvp "$$image"; \
@@ -78,8 +89,9 @@ lint: ${PATTERN}.v
 help:
 	@echo  'Usage: make [PATTERN=tb_RAM<WORDNUM>x32] '
 	@echo  'WORDNUM is 8, 32, 128, 256, 512, 1024, 2048. (Default: 32)'
-	@echo  'rtl-x32         - Check compact SKY130 RTL with WORDS, USE_LATCH and PDK_ROOT'
-	@echo  'gate-level      - Check a routed SKY130 x32 macro with WORDS, ROUTED_NETLIST and PDK_ROOT'
+	@echo  'rtl-x32         - Check SKY130 x32 RTL with WORDS, USE_LATCH and PDK_ROOT'
+	@echo  'gate-level      - Simulate SKY130 x32 gates with WORDS, GATE_NETLIST and PDK_ROOT'
+	@echo  '                  Set VARIANT=1RW1R to check simultaneous reads on the dual-port macro'
 	@echo  'clean           - Remove generated files'
 	@echo  ''
 

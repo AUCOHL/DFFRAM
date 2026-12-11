@@ -207,9 +207,12 @@ the registered word-row result separately.
 
 The single-port registered 32-, 128- and 256-word byte-local latch macros
 also passed full byte-mask, disabled-cycle and sampled-read tests on the
-structural RTL and final routed gate netlists. Larger routed memories,
-the separate 1RW1R variant and the GF180 decoder still need qualification.
-[Single-port functional results](./x32.md#rtl-and-routed-gate-level-simulation)
+structural RTL and final routed gate netlists. The draft also includes
+Markus Scheck's 1RW1R wiring fix. Both ports passed on the 128- and
+256-word SKY130 RTL and synthesized gate netlists. Larger routed
+memories and the GF180 decoder still need qualification.
+[Single-port functional results](./x32.md#rtl-and-routed-gate-level-simulation) ·
+[Dual-port functional results](./x32.md#two-simultaneous-reads-with-1rw1r)
 
 For a competitive result, give both macros the same read latency, PVT, target
 clock, activity, I/O loads, routing layers, taps and power-grid requirements.

@@ -70,10 +70,11 @@ blocks are as follows:
 
 The compiler accepts the following configurations.
 
-> We currently do not recommend the use of 1RW1R. See this discussion for more
-> info:
->
-> https://github.com/AUCOHL/DFFRAM/issues/198
+> The released 1RW1R design has an undriven second read port at 32 words
+> and above. This branch includes the wiring fix. Both ports passed
+> functional simulation on the 128 × 32 and 256 × 32 SKY130 HD RTL and
+> synthesized gate netlists. [Release issue](https://github.com/AUCOHL/DFFRAM/issues/198) ·
+> [Verification results](./benchmarks/orram/x32.md#two-simultaneous-reads-with-1rw1r)
 
 
 * RAM

@@ -122,16 +122,22 @@ jobs:
           "
 
           echo "PRODUCTS_PATH=$(echo products/*)" >> $GITHUB_ENV
-      - name: Simulate compact RTL and final routed gates (single-port x32)
+      - name: Simulate x32 RTL, routed single-port gates and synthesized dual-port gates
         if: matrix.width == '32' && matrix.variant == 'DEFAULT'
         env:
           WORDS: ${{ matrix.count }}
         run: |
           sudo apt-get install -y iverilog
           top="RAM$WORDS"
-          export PDK_ROOT="$(jq -er .PDK_ROOT build/*/"$top"/runs/*/resolved.json)"
+          PDK_ROOT="$(jq -er .PDK_ROOT build/*/"$top"/runs/*/resolved.json)"
+          export PDK_ROOT
           make -C verification rtl-x32
-          make -C verification gate-level ROUTED_NETLIST="$PWD/$PRODUCTS_PATH/nl/$top.nl.v"
+          make -C verification gate-level GATE_NETLIST="$PWD/$PRODUCTS_PATH/nl/$top.nl.v"
+          nix develop --command ./dffram.py "${WORDS}x32" --manual-pdk --pdk-root "$PDK_ROOT" \
+            -p sky130A -s sky130_fd_sc_hd -v 1RW1R --to Yosys.Synthesis --run-tag dual-port-check
+          dual="${top}_1RW1R"
+          make -C verification rtl-x32 VARIANT=1RW1R
+          make -C verification gate-level VARIANT=1RW1R GATE_NETLIST="$PWD/products/$dual/nl/$dual.nl.v"
       # - name: Upload Build Folder [TEMP]
       #   uses: actions/upload-artifact@v3
       #   if: always()
