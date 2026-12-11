@@ -22,7 +22,7 @@ def byte_lane(instance, byte_count):
 
 
 class WordRows(Placeable):
-    """Place one word per row and keep each control within the rows of its bank."""
+    """Place whole words on rows and keep each control within its bank."""
 
     def __init__(self, instances, word_count, layout):
         self.layout = layout
@@ -37,6 +37,8 @@ class WordRows(Placeable):
                 control.append((name, inst))
         if len(words) != word_count:
             raise DataError(f"Expected {word_count} word groups, found {len(words)}.")
+        if layout == "paired" and word_count % 2:
+            raise DataError("Paired placement requires an even number of words.")
 
         names = sorted(
             words, key=lambda name: tuple(map(int, re.findall(r"\[(\d+)\]", name)))
@@ -103,16 +105,19 @@ class WordRows(Placeable):
         return max(row_widths), controls
 
     def place(self, row_list, start_row=0):
-        if self.layout == "byte":
-            for i, (word, controls) in enumerate(
-                zip(self.words, self.byte_controls()), start_row
-            ):
-                word.place(row_list, i, byte_controls=controls)
-        else:
+        if self.layout == "edge":
             for i, word in enumerate(self.words, start_row):
                 word.place(row_list, i)
             for first, end, cells in self.control_groups():
                 bank = row_list[start_row + first : start_row + end]
                 for cell in cells:
                     min(bank, key=lambda row: row.width).place(cell)
-        return start_row + len(self.words)
+            return start_row + len(self.words)
+
+        word_count = len(self.words)
+        row_count = word_count // 2 if self.layout == "paired" else word_count
+        for i, (word, controls) in enumerate(zip(self.words, self.byte_controls())):
+            # In a paired array the second half runs back down the rows.
+            row = i if i < row_count else word_count - 1 - i
+            word.place(row_list, start_row + row, byte_controls=controls)
+        return start_row + row_count

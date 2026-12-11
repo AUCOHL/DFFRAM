@@ -49,7 +49,11 @@ sit near the word clock and select buffers at the right of the row. The
 placer compares two orders for allocating controls and chooses the one
 with the smaller peak control width. With
 `--word-rows edge`, shared controls fill the shortest row at its right
-edge. Both layouts use the existing tap spacing and macro halo.
+edge. With `--word-rows paired`, two words share a row. The lower half
+of the address range runs up the left side and the upper half runs down
+the right side. This folds the byte layout into half as many rows and
+changes the macro aspect ratio. All three layouts use the existing tap
+spacing and macro halo.
 
 ```sh
 ./dffram.py -p sky130A -s sky130_fd_sc_hd --word-rows byte --compact-read-drivers 128x32

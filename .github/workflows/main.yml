@@ -137,13 +137,16 @@ jobs:
             repo=$PWD
             cd "$(mktemp -d)"
             ln -s "$repo/models" "$repo/platforms" "$repo/librelane_plugin_dffram" .
-            for layout in edge byte; do
+            for layout in edge byte paired; do
+              words_per_row=1
+              if [ "$layout" = paired ]; then words_per_row=2; fi
               "$repo/dffram.py" -p sky130A -s sky130_fd_sc_hd --run-tag "$layout" \
                 --word-rows "$layout" --compact-read-drivers --skip OpenROAD.STAPrePNR \
                 --to DFFRAM.PlaceRAM-1 32x32
               run=build/sky130A-sky130_fd_sc_hd-latch/RAM32/runs/$layout
               for odb in "$run"/*-dffram-placeram-1/RAM32.odb; do
-                INPUT_ODB="$odb" WORDS=32 BITS=32 openroad -no_init -exit "$repo/verification/check_word_rows.tcl"
+                INPUT_ODB="$odb" WORDS=32 BITS=32 WORDS_PER_ROW="$words_per_row" \
+                  openroad -no_init -exit "$repo/verification/check_word_rows.tcl"
               done
             done
           '

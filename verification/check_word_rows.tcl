@@ -15,16 +15,27 @@ foreach inst [[ord::get_db_block] getInsts] {
     dict incr bits_by_word $word
 }
 set expected $::env(WORDS)
+set words_per_row 1
+if {[info exists ::env(WORDS_PER_ROW)]} { set words_per_row $::env(WORDS_PER_ROW) }
+set rows [expr {$expected / $words_per_row}]
 set ys [lsort -integer -unique [dict values $row_by_word]]
-if {[dict size $row_by_word] != $expected || [llength $ys] != $expected} {
-    error "Expected one distinct storage row per word in a $expected-word RAM"
+if {[dict size $row_by_word] != $expected || [llength $ys] != $rows} {
+    error "Expected $expected words on $rows distinct storage rows"
+}
+if {$words_per_row == 2} {
+    set ordered [lsort -dictionary [dict keys $row_by_word]]
+    foreach a [lrange $ordered 0 [expr {$rows - 1}]] b [lreverse [lrange $ordered $rows end]] {
+        if {[dict get $row_by_word $a] != [dict get $row_by_word $b]} {
+            error "Expected $a and $b to share a physical row"
+        }
+    }
 }
 set row [lindex [[ord::get_db_block] getRows] 0]
 set pitch [[$row getSite] getHeight]
-if {[lindex $ys end] - [lindex $ys 0] != ($expected - 1) * $pitch} {
+if {[lindex $ys end] - [lindex $ys 0] != ($rows - 1) * $pitch} {
     error "Expected consecutive word rows at the $pitch DBU site pitch"
 }
 dict for {word bits} $bits_by_word {
     if {$bits != $::env(BITS)} { error "$word has $bits storage bits, expected $::env(BITS)" }
 }
-puts "Verified $expected word rows with $::env(BITS) storage bits per row."
+puts "Verified $rows rows with $words_per_row word(s) per row and $::env(BITS) bits per word."

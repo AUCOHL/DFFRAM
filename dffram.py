@@ -60,8 +60,8 @@ from librelane.flows import cloup_flow_opts, Flow
 )
 @cloup.option(
     "--word-rows",
-    type=cloup.Choice(["edge", "byte"]),
-    help="Place one word per row, with controls at the edge or beside each byte (experimental).",
+    type=cloup.Choice(["edge", "byte", "paired"]),
+    help="Place one or two words per row with bank-local controls (experimental).",
 )
 @cloup.option(
     "--compact-read-drivers",

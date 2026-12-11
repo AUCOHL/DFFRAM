@@ -221,7 +221,7 @@ def check_readable(file):
 @click.option("-s", "--size", required=True, help="RAM Size (ex. 8x32, 16x32…)")
 @click.option("--pack-control-columns", is_flag=True)
 @click.option("--balance-mux-rows", is_flag=True)
-@click.option("--word-rows", type=click.Choice(["edge", "byte"]))
+@click.option("--word-rows", type=click.Choice(["edge", "byte", "paired"]))
 @click.option(
     "-r",
     "--represent",

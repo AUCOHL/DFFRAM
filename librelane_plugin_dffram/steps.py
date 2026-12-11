@@ -48,7 +48,7 @@ class PlaceRAM(OdbpyStep):
         Variable(
             "WORD_ROW_LAYOUT",
             str,
-            "RAM row layout: hierarchical, edge, or byte.",
+            "Select hierarchical, edge, byte or paired RAM rows.",
             default="hierarchical",
         ),
     ]
