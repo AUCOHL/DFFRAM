@@ -1,0 +1,252 @@
+# DFFRAM and ORRAM on SKY130
+
+**Status on 11 December 2026.** At 128 × 64 bits, the released DFFRAM
+latch configuration reproduces the paper's 14,951 bits/mm² with the custom
+placer enabled. Packing the right-side control cells raises the placed density
+to 23,823 bits/mm². An inverting read driver in the packed design reaches
+**27,165 bits/mm²**, an 81.7% improvement over the release. ORRAM reports
+31,552 bits/mm² for this capacity. The 1 KiB candidates still have routing
+congestion. The measurements use the full macro footprint, including DFFRAM's halo.
+[ORRAM paper, Table 1](https://arxiv.org/html/2607.12244v1#S4)
+
+The upstream default branch and latest release both point to `ba52684`
+from 10 November 2025. Bank-select timing, 1RW1R wiring and GF180 decoding
+have open fixes. The two experimental compiler options and the siPath
+plugin described here are changes on this branch.
+[Upstream release](https://github.com/AUCOHL/DFFRAM/releases/tag/2025.11.10) ·
+[Open pull requests](https://github.com/AUCOHL/DFFRAM/pulls)
+
+## What the paper compared
+
+The authors selected the densest ORRAM configuration for each size on
+SkyWater 130 nm with 64-bit words and byte writes. Across 512 B to 8 KiB they
+report 27,734–28,677 bits/mm² for ORRAM with flip-flops and 31,552–32,508
+with latches. Their contemporary DFFRAM column spans 14,691–14,951 bits/mm²
+and does not identify the storage cells. The paper attributes the difference
+to generic placement. The release from November 2025 calls PlaceRAM twice,
+then runs OpenROAD routing and extracted timing, Magic DRC, and Netgen LVS.
+LibreLane orchestrates those steps. The paper gives no DFFRAM command line or
+commit from which to identify its exact run.
+[Paper](https://arxiv.org/html/2607.12244v1) ·
+[Released flow](https://github.com/AUCOHL/DFFRAM/blob/ba5268492ab1e6135329d571cf9724766233a230/librelane_plugin_dffram/flows.py)
+
+ORRAM has genuine architectural advantages for this comparison. Its
+OpenROAD generator directly constructs regular rows, with a shared read
+bus and a choice of one, two or four interleaved words per physical row.
+In latch mode, columns share an input latch stage. The authors choose the
+densest configuration for each capacity. DFFRAM pays for output registers
+inside every 16-word slice and its released placer leaves measurable whitespace.
+[ORRAM architecture and evaluation](https://arxiv.org/html/2607.12244v1#S3)
+
+The historical DFFRAM figures (26,027–26,557 bits/mm²) come from a table
+whose footnote specifies **32-bit** reads. That table predates the change to
+two registered 16-word slices per 32-word bank. The release archive also
+contains 32-bit macros. Its 128 × 32 latch macro has a LEF outline of
+406.18 × 524.96 µm, or 19,209 bits/mm². Its 256 × 32 macro measures
+809.60 × 533.12 µm, or 18,980 bits/mm². Pin counts in the LEFs identify
+the width. The archive merges identically named files from multiple jobs, so
+its single `metrics.json` cannot provide per-macro signoff results.
+The downloaded release tarball had SHA-256
+`c29829af32ad665f889845dc0ff0f05377ece857f53d645a2168636b336f6e2a`.
+[Historical table](https://github.com/AUCOHL/DFFRAM/blob/7f72ed4833fffdcdaeb95fccd442e4660ab28f6a/Readme.md#comparisons) ·
+[RAM32 restructure](https://github.com/AUCOHL/DFFRAM/pull/182) ·
+[Release and physical views](https://github.com/AUCOHL/DFFRAM/releases/tag/2025.11.10)
+
+## Density and closure
+
+The comparison uses `sky130A/sky130_fd_sc_hd`, one read/write port, eight
+write enables, and 64 data bits. Density is `words × 64 × 1,000,000 /
+(die width in µm × die height in µm)`. The DFFRAM dimensions come from
+the **second** PlaceRAM pass. ORRAM dimensions come from the die rectangle
+after generating its placed netlist. The ORRAM sweep covers mux ratios 1, 2 and
+4 for each storage type and capacity. The CSV records the individual outlines.
+[Measured outlines](./outlines.csv)
+
+We ran latch configurations for both generators. Densities are in bits/mm²,
+rounded to the nearest integer. The final column
+uses the best of the three measured ORRAM mux ratios. DFFRAM's released
+placer reproduces the paper at every supported 64-bit depth in this table.
+
+| Capacity (words × bits) | DFFRAM in paper | DFFRAM release reproduced | DFFRAM packed, standard drivers | ORRAM in paper | ORRAM reproduced |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 512 B (64 × 64) | 14,691 | unsupported | — | 31,795 | 31,795 |
+| 1 KiB (128 × 64) | 14,951 | 14,951 | 23,823 | 31,552 | 32,161 |
+| 2 KiB (256 × 64) | 14,817 | 14,817 | 23,436 | 31,977 | 32,307 |
+| 4 KiB (512 × 64) | 14,948 | 14,948 | 23,778 | 32,284 | 32,330 |
+| 8 KiB (1024 × 64) | 14,879 | 14,879 | 23,586 | 32,508 | 32,519 |
+
+The 1 KiB DFFRAM latch macro shrinks from 783.84 × 699.04 µm to
+785.22 × 437.92 µm, a 37.2% reduction in die area. In the default placer,
+a side column longer than the bank can consume a nearly empty row per
+additional control cell. The experimental option distributes these controls
+across rows already occupied by the bank. Both runs use the same storage,
+logic, taps, and halo settings. The fraction of die area occupied by logic
+rises from 51.6% to 82.2%. For the same 128 × 64 latch shape, the native
+ORRAM `generate_ram` command completed routing at ratio 1 and wrote a
+720.36 × 353.60 µm LEF (32,161 bits/mm²).
+
+Even perfect packing of the released 1 KiB DFFRAM latch netlist would reach only
+about **28,990 bits/mm²**. Its logic cells alone occupy about 282,577 µm²,
+excluding diodes, taps and fill. To beat the paper's latch result, the
+*entire* macro must occupy less than 259,635 µm². The released netlist
+contains 8,192 bit read drivers, 512 additional tristate drivers, and 512
+output flip-flops for the sixteen-word slices. The 8,704 `ebufn_2` cells
+account for about 98,014 µm².
+
+The second experiment inverts the incoming write data once per bit per
+32-word bank. Its 8,192 smaller `einvn_0` drivers restore the data polarity
+on read. The 512 drivers that provide the idle bus value retain their
+original polarity. The following measurements distinguish the effect of the
+circuit change from placement.
+
+| 128 × 64 latch configuration | Die (µm × µm) | Placed bits/mm² |
+| --- | ---: | ---: |
+| Released placement and read circuit | 783.84 × 699.04 | 14,951 |
+| Smaller read drivers alone | 688.16 × 699.04 | 17,029 |
+| Packed controls alone | 785.22 × 437.92 | 23,823 |
+| Packed controls and smaller read drivers | 688.62 × 437.92 | **27,165** |
+
+With both options enabled the DFF variant reaches 25,134 bits/mm², against
+ORRAM's published 28,168 for 1 KiB. The combined latch candidate needs
+another 13.9% reduction in die area to reach the paper's latch density.
+With the same met1–met4 routing settings, global routing reported total
+overflow of 3,683 on the release, 32,150 with packed controls and 23,139
+with both options. A detailed-routing trial with packed controls still
+reported 42,501 violations after its third repair iteration. We stopped that
+trial in the fourth iteration. The combined 1 KiB trial ended at global
+routing. A routable read-bus layout and lower control fanout are the next
+constraints to address before reducing the footprint further.
+
+For a smaller **32 × 32 latch** instance both candidates completed the
+LibreLane 2.4.2 flow through GDS and LVS at a 16.5 ns target. The second
+candidate saves a further 20.1% of die area at this size. Each had zero
+detailed-router violations, Magic DRC errors, XOR differences and Netgen LVS
+errors. Electrical and antenna closure are still open.
+
+| 32 × 32 candidate | Bits/mm² | Worst setup / hold slack (ns) | Antenna pins | Max slew / max cap violations |
+| --- | ---: | ---: | ---: | ---: |
+| Packed controls | 22,270 | +2.066 / +0.797 | 3 | 1,376 / 681 |
+| Packed controls and smaller read drivers | 27,877 | +1.909 / +1.053 | 2 | 1,323 / 1,028 |
+
+All 16 byte-write masks, disabled writes and reads of both banks passed on
+RAM32 with latches and with flip-flops, for both read circuits.
+[Byte-write test](../../verification/tests/byte_writes.v)
+
+## Functional and integration gaps
+
+| Capability | DFFRAM release | ORRAM |
+| --- | --- | --- |
+| Sizes and write masks | RAM depths 8, 32, 128, 256, 512, 1024, 2048. Widths 8–64 bits in steps of 8. Byte writes. A 64 × 64 macro for the paper's 512 B row is missing. | Configurable depth, word width and mask granularity, subject to divisibility and cell-library requirements. |
+| Read behavior | Registered slice outputs. The upper bank select is combinational in RAM32 and above. | The publication-era 1RW behavioral model reads combinationally and writes on a rising edge. |
+| Ports | 1RW RAM, a cautioned 1RW1R variant, and a separate 32-word 2R1W register file. The released RAM32_1RW1R instantiates single-read RAM16 slices. | Native 1RW, 1RW1R, 1R1W and 2R1W. The later manual also describes experimental multiwrite register files with restrictions. |
+| Aspect ratio and platforms | Predetermined bank layout and PDK-specific cell mappings. Upstream lists SKY130A latch silicon and flags GF180 hold issues. | Column mux ratios 1, 2, 4, library-based cell selection and native OpenROAD commands. The project documents SKY130 HD and Nangate45 as tested, and calls the module experimental. |
+
+Changing the bank address after a sampled RAM32 read changed the output to
+zero before the next clock edge, with both latches and DFFs in Icarus
+Verilog 13.0. The same directed test passed on the proposed register-select
+fix at `6ebaec5`. This matters for a density comparison. A synchronous
+interface needs the cost of its registers, enables and timing constraints
+included on both sides. Table 1 supplies no matched post-route timing, power,
+or runtime comparison.
+[Directed test](../../verification/tests/read_bank_select.v) ·
+[Proposed bank-select fix](https://github.com/AUCOHL/DFFRAM/pull/203) ·
+[ORRAM behavioral model](https://github.com/The-OpenROAD-Project/OpenROAD/blob/dd72b97f75f882447b59eed94b7ce5cb4918463e/src/ram/test/make_8x8_sky130_behavioral.vok)
+
+In a separate checkout, we applied PR #203 at `6ebaec5` on top of the two
+experimental options. The bank-select and byte-mask tests passed with both
+storage types. The 32 × 32 latch macro kept the same 321.54 × 114.24 µm die,
+passed detailed-route DRC, Magic DRC, XOR and Netgen LVS, and reported
++2.128 ns setup and +0.407 ns hold slack. One antenna pin and 1,323 slew
+and 1,025 capacitance violations remained. The footprint table above uses
+the branch without this proposed fix.
+
+Larger synchronous macros, disabled reads, and the independent
+1RW1R wiring and GF180 decoder fixes still need qualification. For a
+competitive result, give both macros the same read latency, PVT, target
+clock, activity, I/O loads, routing layers, taps and power-grid requirements.
+Report DRC, LVS, antenna, worst setup/hold slack, energy per read/write and
+runtime alongside the footprint. Automating the 64-word configuration would
+complete DFFRAM's coverage of the paper's five sizes.
+[1RW1R issue](https://github.com/AUCOHL/DFFRAM/issues/198) ·
+[Dual-port wiring PR](https://github.com/AUCOHL/DFFRAM/pull/194) ·
+[GF180 decoder PR](https://github.com/AUCOHL/DFFRAM/pull/205) ·
+[OpenROAD RAM manual](https://github.com/The-OpenROAD-Project/OpenROAD/blob/93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b/openroad/ram/README.md)
+
+## siPath hard-macro integration
+
+The optional Python plugin can start the DFFRAM compiler from a requested
+shape or import an existing routed run. A registered siPath step verified
+1,024 physical storage bits in the 402.50 × 114.24 µm child. A parent
+synthesized and locked this RAM32 at (60, 60) µm using the LEF, GDS,
+extracted SPICE and all nine timing views. This exploratory parent allowed
+the child's failed signoff and stopped at macro placement. Independent
+siPath checks on the child found an antenna violation and 1,352 slew, 663
+capacitance and 32 fanout violations. Setup and hold passed across the nine
+timing corners. A qualifying child can use siPath's existing hard-macro
+export and parent-view contract. We stopped siPath's separate KLayout LVS
+comparison of this child after 15 minutes without a verdict. The producer's
+Netgen LVS completed.
+
+For the 32 × 32 candidate with both options, a second siPath run used
+KLayout DRC and Magic/Netgen LVS. Both passed, as did extracted setup, hold
+and annotation. siPath's verification verdict was **failed** with one antenna
+violation, 1,309 slew violations, 1,026 capacitance violations, and 32 fanout
+violations. These results apply to the child on this branch.
+[Plugin and commands](../../integrations/sipath/README.md) ·
+[siPath revision](https://github.com/shalan/sipath/tree/95ac1b8b747b42316575a00564494236d0620f4b)
+
+## Reproduce the measurements
+
+Start at the root of the DFFRAM checkout. Use an open_pdks root containing
+`sky130A` and set `PDK_ROOT` to that directory. These runs used open_pdks
+`8afc8346a57fe1ab7934ba5a6056ea8b43078e71`. The DFFRAM sweep used
+LibreLane 3.0.17, OpenROAD `dcf36133`, and Yosys `7326bb7d6`. DFFRAM's
+pinned LibreLane 2.4.2, OpenROAD `edf00dff`, and Yosys `e97731b9d`
+independently reproduced both 128 × 64 latch outlines. The baseline source
+is DFFRAM `ba52684`. The ORRAM sweep used OpenROAD `93e80ffb10` in the
+`openroad/orfs:26Q4-639-g0a50d3f18` image with the same open_pdks LEF
+and nominal Liberty. These are independently specified configurations. The
+paper gives only limited settings for its best-density runs.
+
+```sh
+./dffram.py --manual-pdk --pdk-root "$PDK_ROOT" -p sky130A -s sky130_fd_sc_hd \
+    --run-tag baseline --latch --skip OpenROAD.STAPrePNR --to DFFRAM.PlaceRAM-1 128x64
+./dffram.py --manual-pdk --pdk-root "$PDK_ROOT" -p sky130A -s sky130_fd_sc_hd \
+    --run-tag packed --latch --pack-control-columns --skip OpenROAD.STAPrePNR \
+    --to DFFRAM.PlaceRAM-1 128x64
+python3 benchmarks/orram/dffram_outline.py \
+    build/sky130A-sky130_fd_sc_hd-latch/RAM128/runs/baseline \
+    build/sky130A-sky130_fd_sc_hd-latch/RAM128/runs/packed
+```
+
+Repeat for 256, 512 and 1024 words and use `--dff` for flip-flop storage.
+To reproduce the two 1 KiB inverting-driver points, run the same commands
+with `--compact-read-drivers` and fresh tags.
+For a full hardening run, use a fresh tag and omit both `--skip` and `--to`.
+The run directory preserves each configuration and step's metrics. The default
+`products/RAM<count>` path is shared by different widths and storage modes.
+
+Run each ORRAM point in a fresh OpenROAD process. The example selects the
+same 128 × 64 latch configuration as the routed LEF reported above.
+
+```sh
+WORDS=128 USE_LATCH=1 COLUMN_MUX=1 openroad -threads 2 -no_init -exit benchmarks/orram/outline.tcl
+```
+
+Use `WORDS` of 64, 128, 256, 512 or 1024, `USE_LATCH` of 0 or 1, and
+`COLUMN_MUX` of 1, 2 or 4. Setting `ROUTED_LEF` to an output path invokes
+the native routing and LEF export. The ordinary sweep stops at placement.
+
+Run the bank-select test against either checkout's structural models from
+that checkout's root. Set `TB` to the path to this branch's test file and
+repeat with `USE_LATCH=0` for the DFF case.
+
+```sh
+SCL_DIR=platforms/sky130A/sky130_fd_sc_hd
+iverilog -g2005 -DFUNCTIONAL -s read_bank_select -Pread_bank_select.USE_LATCH=1 \
+    -I "$SCL_DIR" -o /tmp/read_bank_select.vvp "$TB" "$SCL_DIR/block_definitions.v" models/ram/model.v
+vvp /tmp/read_bank_select.vvp
+```
+
+Run `make -C verification byte-writes` for all four combinations of storage
+type and read circuit in the byte-mask check.

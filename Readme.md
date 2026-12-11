@@ -35,10 +35,10 @@ following a standard ASIC (Application Specific Integrated Circuit)
 implementation approach. Different views (HDL netlist, HDL functional models,
 LEF, GDS, Timing, …) are all generated for a given size configuration.
 
-The layout targets highly compact designs (85%+) as the cells are placed on the
-floor plan using a custom placer. Moreover, the custom placer ensures that the
-routing will be relatively simple. Currently, the compiler uses OpenROAD routers
-to route the macros with great success.
+The custom placer arranges storage and control cells according to the RAM
+hierarchy. OpenROAD performs global and detailed routing. Utilization and
+routing congestion depend on the macro shape and placement settings.
+[SKY130 density and routing measurements](./benchmarks/orram/README.md)
 
 The Compiler relies on basic building blocks to construct the layout of
 different RAM/RF/Cache configurations. Check
@@ -68,7 +68,7 @@ blocks are as follows:
 > That stuff you see on the right of each image? It's clock gates, decoders and
 > the like. Don't worry about it.
 
-Currently, the can compiler generate the layout of the following configurations:
+The compiler accepts the following configurations.
 
 > We currently do not recommend the use of 1RW1R. See this discussion for more
 > info:
@@ -77,6 +77,7 @@ Currently, the can compiler generate the layout of the following configurations:
 
 
 * RAM
+  * 8 words with byte write enable (1RW and 1RW1R).
   * 32 words with byte write enable (1RW and 1RW1R).
   * 128 words with byte write enable (1RW and 1RW1R).
   * 256 words with byte write enable (1RW and 1RW1R).
@@ -86,8 +87,12 @@ Currently, the can compiler generate the layout of the following configurations:
 * Register File
   * 32 x 32-bit words (2R1W)
 
-The [`OpenLane/`](./OpenLane) folder will contain good known OpenLane
-configurations to build DFFRAM different macros.
+The [LibreLane flow](./librelane_plugin_dffram/flows.py) defines the placement,
+routing, extraction and layout verification steps.
+
+The optional siPath plugin builds and imports single-port SKY130 HD RAMs as
+hard-macro children. It measures the physical storage and die outline before
+running siPath's verification flow. [Plugin and commands](./integrations/sipath/README.md)
 
 ## File Structure
 
@@ -100,14 +105,18 @@ configurations to build DFFRAM different macros.
     * `<scl-name>/`
       * `_building_blocks/` contains a hierarchy of building blocks supported by
         the compiler.
-* `placeram/` is the custom placer Python module.
+* [`placeram`](./librelane_plugin_dffram/scripts/odbpy/placeram/) is the custom
+  placer Python module used by the flow.
 * `scripts/` has assisting scripts used by the flow.
 * `dffram.py` is the compilation flow going from building blocks to LVS.
 
 # Comparisons
 
-The following table compares the areas and bit densities of RAM macros generated
-using different means.
+For the 64-bit SKY130 comparison, including measured die outlines,
+experimental placement and read-driver options, and their verification status, see
+the [ORRAM benchmark](./benchmarks/orram/README.md).
+
+The following historical comparison uses 32-bit words.
 
 <table>
   <tr>
