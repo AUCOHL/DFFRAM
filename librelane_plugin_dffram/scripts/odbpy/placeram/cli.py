@@ -35,6 +35,7 @@ from .row import Row
 
 from .util import eprint
 from .reg_data import DFFRF
+from .word_rows import WordRows
 
 
 class Placer:
@@ -48,6 +49,7 @@ class Placer:
         tap_distance,
         pack_control_columns=False,
         balance_mux_rows=False,
+        word_rows=None,
     ):
         # Initialize Database
         self.ord_tech = Tech()
@@ -122,6 +124,8 @@ class Placer:
 
         if register_file:
             self.hierarchy = DFFRF(self.instances)
+        elif word_rows:
+            self.hierarchy = WordRows(self.instances, word_count, word_rows)
         else:
             self.hierarchy = data.create_hierarchy(
                 self.instances, word_count, pack_control_columns, balance_mux_rows
@@ -217,6 +221,7 @@ def check_readable(file):
 @click.option("-s", "--size", required=True, help="RAM Size (ex. 8x32, 16x32…)")
 @click.option("--pack-control-columns", is_flag=True)
 @click.option("--balance-mux-rows", is_flag=True)
+@click.option("--word-rows", type=click.Choice(["edge", "byte"]))
 @click.option(
     "-r",
     "--represent",
@@ -248,6 +253,7 @@ def cli(
     odb_in,
     pack_control_columns,
     balance_mux_rows,
+    word_rows,
 ):
     pdk, scl, blocks = building_blocks.split(":")
     platform_tech_file = os.path.join(".", "platforms", pdk, scl, "tech.yml")
@@ -293,6 +299,7 @@ def cli(
         tap_distance,
         pack_control_columns,
         balance_mux_rows,
+        word_rows,
     )
 
     if represent is not None:

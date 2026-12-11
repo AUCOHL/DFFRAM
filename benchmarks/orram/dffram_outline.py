@@ -27,6 +27,9 @@ def measure(run):
         placement_options.append("packed")
     if config.get("BALANCE_MUX_ROWS"):
         placement_options.append("balanced_mux")
+    layout = config.get("WORD_ROW_LAYOUT", "hierarchical")
+    if layout != "hierarchical":
+        placement_options.append(f"word_rows_{layout}")
     return (
         words,
         bits,

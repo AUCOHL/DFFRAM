@@ -59,6 +59,11 @@ from librelane.flows import cloup_flow_opts, Flow
     help="Distribute output muxes and their input diodes across two rows (experimental).",
 )
 @cloup.option(
+    "--word-rows",
+    type=cloup.Choice(["edge", "byte"]),
+    help="Place one word per row, with controls at the edge or beside each byte (experimental).",
+)
+@cloup.option(
     "--compact-read-drivers",
     is_flag=True,
     help="Use inverting read drivers in single-port SKY130 HD RAM banks (experimental).",
@@ -87,6 +92,7 @@ def main(
     latch,
     pack_control_columns,
     balance_mux_rows,
+    word_rows,
     compact_read_drivers,
     **kwargs,
 ):
@@ -120,6 +126,15 @@ def main(
     words = int(m[1])
     word_width = int(m[2])
     word_width_bytes = word_width // 8
+
+    if word_rows and (building_blocks != "ram" or variant is not None):
+        err("--word-rows requires a single-port RAM.")
+        exit(os.EX_USAGE)
+    if word_rows and (pack_control_columns or balance_mux_rows):
+        err(
+            "--word-rows has its own control and mux placement. Choose one placement strategy."
+        )
+        exit(os.EX_USAGE)
 
     if compact_read_drivers and (
         pdk not in ("sky130A", "sky130B")
@@ -194,6 +209,7 @@ def main(
             "BUILDING_BLOCKS": building_blocks,
             "PACK_CONTROL_COLUMNS": pack_control_columns,
             "BALANCE_MUX_ROWS": balance_mux_rows,
+            "WORD_ROW_LAYOUT": word_rows or "hierarchical",
             **(
                 {"VERILOG_DEFINES": ["DFFRAM_COMPACT_READ"]}
                 if compact_read_drivers

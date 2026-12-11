@@ -104,11 +104,14 @@ class Word(Placeable):
         self.dicts_to_lists()
         self.bytes = d2a({k: Byte(v) for k, v in raw_bytes.items()})
 
-    def place(self, row_list: List[Row], start_row: int = 0):
+    def place(self, row_list: List[Row], start_row: int = 0, byte_controls=None):
         r = row_list[start_row]
 
-        for byte in self.bytes:
+        for index, byte in enumerate(self.bytes):
             byte.place(row_list, start_row)
+            if byte_controls is not None:
+                for cell in byte_controls[index]:
+                    r.place(cell)
 
         r.place(self.clkbuf)
         for selbuf in self.selbufs:

@@ -42,12 +42,32 @@ For example:
 
 
 ## Options
+For a single-port RAM, `--word-rows byte` puts one logical word on each
+standard-cell row, keeps shared controls within their bank and places
+byte-specific controls beside the corresponding data. With
+`--word-rows edge`, shared controls fill the shortest row at its right
+edge. Both layouts use the existing tap spacing and macro halo.
+
+```sh
+./dffram.py -p sky130A -s sky130_fd_sc_hd --word-rows byte --compact-read-drivers 128x32
+```
+
+This example builds a 512-byte latch RAM. Use `256x32` for 1 KiB. The
+word-row layouts are experimental alternatives to the hierarchical
+placer's `--pack-control-columns` and `--balance-mux-rows` options.
+
 Use `--pack-control-columns` to place right-side RAM control cells across the
 rows occupied by each bank. Use `--compact-read-drivers` to invert the write
 data at each RAM32 bank and restore its polarity in smaller per-bit read
 drivers. The read-driver option applies to single-port SKY130 HD RAMs with
-at least 32 words. Both options are experimental and can be measured
-independently. See the [measured footprints and verification results](../benchmarks/orram/README.md).
+at least 32 words. With `--balance-mux-rows`, the placer distributes each
+output mux and its input diodes across their two rows and aligns each byte.
+These three experimental options can be measured independently.
+[Measured 32-bit footprints and verification results](../benchmarks/orram/x32.md)
+
+Use `-c KEY=VALUE` to override a LibreLane flow setting. For example,
+`-c DRT_THREADS=4` runs detailed routing with four threads. You can repeat
+`-c` to set additional variables.
 
 For a full list of options, please invoke:
 ```sh
