@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Check a word-row placement against the requested word count and data width.
+# Use the post-PDN ODB so signal and supply terminals have pin shapes.
 read_db $::env(INPUT_ODB)
 check_placement -verbose
 set row_by_word [dict create]
