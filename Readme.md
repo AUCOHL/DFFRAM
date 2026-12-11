@@ -92,7 +92,7 @@ routing, extraction and layout verification steps.
 
 The optional siPath plugin builds and imports single-port SKY130 HD RAMs as
 hard-macro children. It measures the physical storage and die outline before
-running siPath's verification flow. [Plugin and commands](https://github.com/shalan/sipath/blob/feeac199929ba48d5930f7eabfd1e5aae58bc47b/plugins/dffram/README.md) ·
+running siPath's verification flow. [Plugin and commands](https://github.com/shalan/sipath/blob/shalan/dffram-plugin/plugins/dffram/README.md) ·
 [siPath plugin PR](https://github.com/shalan/sipath/pull/216)
 
 ## File Structure
@@ -113,9 +113,11 @@ running siPath's verification flow. [Plugin and commands](https://github.com/sha
 
 # Comparisons
 
-The SKY130 comparison with ORRAM covers 32-bit memories including the
-256 × 32 (1 KiB) macro, and a separate reproduction of the paper's 64-bit
-configurations. Results include die area, routing stage and verification.
+On SKY130 HD the experimental byte-local placer with registered bank
+select reaches 31,636 routed bits/mm² at 128 × 32 and 31,841 at
+256 × 32 (1 KiB). Native ORRAM's best routed densities are 31,399 and
+31,674 respectively. The comparison records routing, timing and physical
+checks and separately reproduces the paper's 64-bit configurations.
 [32-bit comparison](./benchmarks/orram/x32.md) · [Paper-size comparison](./benchmarks/orram/README.md)
 
 The following historical comparison uses 32-bit words.

@@ -1,10 +1,13 @@
 # DFFRAM and ORRAM on SKY130
 
-For **32-bit words**, putting each word on one row raises the 128 × 32
-latch macro from 26,719 to 31,715 placed bits/mm² on the same compact
-read circuit. ORRAM's densest 128 × 32 routed LEF measures 31,399.
-The 1 KiB macro is **256 × 32**. The separate 32-bit comparison spans
-32 bytes through 8 KiB and records the routing stage and physical checks.
+For **32-bit words**, the byte-local placer with compact read drivers
+and registered bank select reached **31,636 routed bits/mm² at 128 × 32**
+and **31,841 at 256 × 32 (1 KiB)**. The best native ORRAM routed LEFs
+measure 31,399 and 31,674 respectively. All four DFFRAM byte-local runs at
+these depths, including the branch circuit and the registered overlay,
+exported GDS and passed detailed-route DRC, Magic DRC, XOR and Netgen LVS.
+The separate 32-bit comparison covers 32 bytes through 8 KiB and records
+remaining timing, electrical and antenna violations.
 [32-bit results and routed footprints](./x32.md)
 
 **Status on 11 December 2026.** At 128 × 64 bits, the released DFFRAM
@@ -139,24 +142,26 @@ constraints to address before reducing the footprint further.
 At **32 words × 32 bits (128 bytes)** both generators completed routing.
 We read each macro's width and height from the exported LEF and verified
 32 data inputs, 32 data outputs, five address pins and four byte enables.
-All six configurations use latch storage, one read/write port and the same
+All configurations use latch storage, one read/write port and the same
 SKY130 HD library. This capacity is below the paper's 512-byte starting point.
 
 | Generator and configuration | Routed LEF width × height (µm) | Bits/mm² |
 | --- | ---: | ---: |
 | DFFRAM release | 401.58 × 136.00 | 18,749 |
 | DFFRAM packed controls | 402.50 × 114.24 | 22,270 |
-| DFFRAM packed controls and smaller read drivers | 321.54 × 114.24 | **27,877** |
+| DFFRAM packed controls and smaller read drivers | 321.54 × 114.24 | 27,877 |
+| DFFRAM byte-local word rows, smaller drivers and registered bank select | 356.50 × 92.48 | **31,059** |
 | ORRAM, mux 1 | 363.86 × 92.48 | **30,431** |
 | ORRAM, mux 2 | 725.88 × 48.96 | 28,813 |
 | ORRAM, mux 4 | 1,433.82 × 27.20 | 26,256 |
 
-DFFRAM gained **48.7% in routed density** over the release at this size.
-Its best result is 8.4% below ORRAM's densest configuration. OpenROAD's
+The packed compact DFFRAM gained **48.7% in routed density** over the release.
+The registered word-row macro gained **65.7%** and exceeded the densest
+native ORRAM by **2.06%**. OpenROAD's
 `design_is_routed` returned true for all three ORRAM runs. Equivalent
 extracted timing, antenna, DRC and LVS checks are still open for ORRAM.
 
-All three DFFRAM runs used LibreLane 2.4.2 at a 16.5 ns target and completed
+All four DFFRAM runs used LibreLane 2.4.2 at a 16.5 ns target and completed
 GDS stream-out. Each had zero detailed-router violations, Magic DRC errors,
 XOR differences and Netgen LVS errors. Electrical and antenna closure are
 still open.
@@ -166,6 +171,7 @@ still open.
 | Release | +1.924 / +1.009 | 2 | 1,368 / 697 |
 | Packed controls | +2.066 / +0.797 | 3 | 1,376 / 681 |
 | Packed controls and smaller read drivers | +1.909 / +1.053 | 2 | 1,323 / 1,028 |
+| Byte-local word rows, smaller drivers and registered bank select | +1.979 / +1.393 | 10 | 1,247 / 1,025 |
 
 All 16 byte-write masks, disabled writes and reads of both banks passed on
 RAM32 with latches and with flip-flops, for both read circuits.
@@ -196,8 +202,8 @@ experimental options. The bank-select and byte-mask tests passed with both
 storage types. The 32 × 32 latch macro kept the same 321.54 × 114.24 µm die,
 passed detailed-route DRC, Magic DRC, XOR and Netgen LVS, and reported
 +2.128 ns setup and +0.407 ns hold slack. One antenna pin and 1,323 slew
-and 1,025 capacitance violations remained. The footprint table above uses
-the branch without this proposed fix.
+and 1,025 capacitance violations remained. The footprint table identifies
+the registered word-row result separately.
 
 Larger synchronous macros, disabled reads, and the independent
 1RW1R wiring and GF180 decoder fixes still need qualification. For a
@@ -231,7 +237,7 @@ KLayout DRC and Magic/Netgen LVS. Both passed, as did extracted setup, hold
 and annotation. siPath's verification verdict was **failed** with one antenna
 violation, 1,309 slew violations, 1,026 capacitance violations, and 32 fanout
 violations. These results apply to the child on this branch.
-[Plugin and commands](https://github.com/shalan/sipath/blob/feeac199929ba48d5930f7eabfd1e5aae58bc47b/plugins/dffram/README.md) ·
+[Plugin and commands](https://github.com/shalan/sipath/blob/shalan/dffram-plugin/plugins/dffram/README.md) ·
 [siPath revision](https://github.com/shalan/sipath/tree/95ac1b8b747b42316575a00564494236d0620f4b)
 
 ## Reproduce the measurements
