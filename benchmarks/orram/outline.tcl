@@ -4,6 +4,7 @@
 # Set ROUTED_LEF to a filename to run the native router and export an abstract.
 # Set BEHAVIORAL_VERILOG to export the behavioral model of the same configuration.
 # Set CELL_AREAS to export instance counts and summed physical area by master.
+# Set PIN_SPANS with ROUTED_LEF to measure the spans of placed signal pins.
 # ORRAM_CELLS can specify the native list of role/master pairs.
 set scl sky130_fd_sc_hd
 set libdir [file join $::env(PDK_ROOT) sky130A libs.ref $scl]
@@ -34,6 +35,9 @@ if {[info exists ::env(ROUTED_LEF)]} {
 }
 if {[info exists ::env(CELL_AREAS)]} {
     source [file join [file dirname [info script]] cell_areas.tcl]
+}
+if {[info exists ::env(PIN_SPANS)]} {
+    source [file join [file dirname [info script]] pin_spans.tcl]
 }
 
 set box [[ord::get_db_block] getDieArea]
