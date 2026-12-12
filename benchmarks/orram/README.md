@@ -1,12 +1,23 @@
 # DFFRAM and ORRAM on SKY130
 
-For **1RW1R with 32-bit words**, the embedded 128 × 32 and 256 × 32 DFFRAMs
+For **1RW1R with 32-bit words**, the original embedded 128 × 32 and 256 × 32 DFFRAMs
 completed detailed routing through met4 with zero violations. Both routed
 netlists passed the dual-read tests. At 1 KiB the DFFRAM used 16.2% less die
 area and 17.0% less estimated workload power than registered ORRAM, with a
 33.7% shorter typical setup-limited period. Independent siPath KLayout DRC
 and Netgen LVS passed on both sizes. Antenna and electrical violations remain.
 [Dual-port PPA, verification and netlists](./1rw1r.md)
+
+The receiver-diode layouts in DFFRAM #207 cleared all nominal antenna
+violations at both sizes. The worst ratios were 0.993325× and 0.963× the
+applicable foundry limits. At 1 KiB the repaired DFFRAM used 14.7% less
+routed die area and 19.2% less estimated workload power than registered ORRAM,
+with a 35.2% shorter typical setup period. Both DFFRAM sizes passed RTL,
+routed-gate simulation and nine-corner setup and hold at 16.5 ns.
+siPath still reports slew, capacitance and fanout violations. The experimental
+view bundles and the smaller layouts that meet the 2× project ceiling are
+available with the measurements. [Antenna follow-up](https://github.com/AUCOHL/DFFRAM/pull/207) ·
+[Post-layout measurements, verification and views](https://github.com/shalan/DFFRAM/blob/ef8e15abcc44b5109de6b35334cb7865f8322989/benchmarks/orram/receiver-diodes.md)
 
 For **1RW with 32-bit words**, the byte-local placer with compact read drivers
 and registered bank select reached **31,636 routed bits/mm² at 128 × 32**
@@ -18,7 +29,7 @@ The separate 32-bit comparison covers 32 bytes through 8 KiB and records
 remaining timing, electrical and antenna violations.
 [32-bit results and routed footprints](./x32.md)
 
-**Status on 11 December 2026.** At 128 × 64 bits, the released DFFRAM
+**64-bit baseline measured on 11 December 2026.** At 128 × 64 bits, the 2025.11.10 DFFRAM
 latch configuration reproduces the paper's 14,951 bits/mm² with the custom
 placer enabled. Packing the right-side control cells raises the placed density
 to 23,823 bits/mm². An inverting read driver in the packed design reaches
@@ -27,14 +38,14 @@ to 23,823 bits/mm². An inverting read driver in the packed design reaches
 congestion. The measurements use the full macro footprint, including DFFRAM's halo.
 [ORRAM paper, Table 1](https://arxiv.org/html/2607.12244v1#S4)
 
-The upstream default branch and latest release both point to `ba52684`
-from 10 November 2025. Bank-select timing, 1RW1R wiring and GF180 decoding
-have open fixes. The 64-bit study below evaluates the control-packing and
-read-driver options. The 32-bit study also evaluates word-row placement. The
-siPath hard-macro plugin is under review in the siPath repository.
-[siPath plugin PR](https://github.com/shalan/sipath/pull/216) ·
-[Upstream release](https://github.com/AUCOHL/DFFRAM/releases/tag/2025.11.10) ·
-[Open pull requests](https://github.com/AUCOHL/DFFRAM/pulls)
+Release 2026.12.12 includes the registered bank select, the 1RW1R wiring
+fix and per-configuration macro packaging from DFFRAM #206. The siPath
+plugin is on its main branch and can build a child or import an existing
+routed run. The GF180 decoder change is tracked separately.
+[DFFRAM release](https://github.com/AUCOHL/DFFRAM/releases/tag/2026.12.12) ·
+[DFFRAM #206](https://github.com/AUCOHL/DFFRAM/pull/206) ·
+[siPath plugin and examples](https://github.com/shalan/sipath/blob/main/plugins/dffram/README.md) ·
+[GF180 decoder PR](https://github.com/AUCOHL/DFFRAM/pull/205)
 
 ## What the paper compared
 
@@ -68,6 +79,14 @@ The KLayout and Magic streams match both LEF outlines and data widths.
 [RAM32 restructure](https://github.com/AUCOHL/DFFRAM/pull/182)
 
 ### Prebuilt release views
+
+Release 2026.12.12 contains eight verified configurations. The seven
+single-port RAMs cover 32 × 8/16/32, 128 × 32 and 256 × 8/16/32.
+The eighth is a 32 × 32 2R1W register file. Independent checks of the
+published archive confirmed all eight checksum manifests and all 24 GDS
+streams. The archive matched the one from release CI byte for byte.
+[Downloads, SHA-256 and SDF instructions](https://github.com/AUCOHL/DFFRAM/releases/tag/2026.12.12) ·
+[26 passing release jobs](https://github.com/AUCOHL/DFFRAM/actions/runs/48968161513)
 
 The GDS columns show the result of reading each stream in KLayout for
 release 2025.11.10. Numeric entries count the top cell’s input data pins.
@@ -221,7 +240,7 @@ RAM32 with latches and with flip-flops, for both read circuits.
 
 ## Functional and integration gaps
 
-| Capability | DFFRAM release | ORRAM |
+| Capability | DFFRAM 2025.11.10 baseline | ORRAM |
 | --- | --- | --- |
 | Sizes and write masks | RAM depths 8, 32, 128, 256, 512, 1024, 2048. Widths 8–64 bits in steps of 8. Byte writes. A 64 × 64 macro for the paper's 512 B row is missing. | Configurable depth, word width and mask granularity, subject to divisibility and cell-library requirements. |
 | Read behavior | Registered slice outputs. The upper bank select is combinational in RAM32 and above. | The publication-era 1RW behavioral model reads combinationally and writes on a rising edge. |
@@ -249,7 +268,7 @@ the registered word-row result separately.
 
 The single-port registered 32-, 128- and 256-word byte-local latch macros
 also passed full byte-mask, disabled-cycle and sampled-read tests on the
-structural RTL and final routed gate netlists. The draft also includes
+structural RTL and final routed gate netlists. DFFRAM #206 also includes
 Markus Scheck's 1RW1R wiring fix. Both ports passed on the 128- and
 256-word SKY130 RTL and synthesized gate netlists. Larger routed
 memories and the GF180 decoder still need qualification.
@@ -286,7 +305,7 @@ KLayout DRC and Magic/Netgen LVS. Both passed, as did extracted setup, hold
 and annotation. siPath's verification verdict was **failed** with one antenna
 violation, 1,309 slew violations, 1,026 capacitance violations, and 32 fanout
 violations. These results apply to the child with the release bank-select circuit.
-[Plugin and commands](https://github.com/shalan/sipath/blob/shalan/dffram-plugin/plugins/dffram/README.md) ·
+[Plugin and commands](https://github.com/shalan/sipath/blob/main/plugins/dffram/README.md) ·
 [siPath revision](https://github.com/shalan/sipath/tree/95ac1b8b747b42316575a00564494236d0620f4b)
 
 ## Reproduce the measurements

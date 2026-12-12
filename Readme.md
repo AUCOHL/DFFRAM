@@ -70,6 +70,29 @@ blocks are as follows:
 
 ## Available macro sizes
 
+Release 2026.12.12 provides the following hardened SKY130 HD macros.
+All 26 release jobs passed, including 14 RTL configurations, eight hardenings
+and the package check. All 24 GDS streams match the ports and outline of
+their configuration. The release notes give the OpenSTA readback procedure
+for the packaged SDFs. [Download and release notes](https://github.com/AUCOHL/DFFRAM/releases/tag/2026.12.12) ·
+[Release CI](https://github.com/AUCOHL/DFFRAM/actions/runs/48968161513)
+
+| Port configuration | Published sizes (words × bits) |
+| --- | --- |
+| 1RW RAM | 32 × 8, 32 × 16, 32 × 32, 128 × 32, 256 × 8, 256 × 16, 256 × 32 |
+| 2R1W register file | 32 × 32 |
+
+In `merged-artifacts.tgz`, each configuration has its own `SHA256SUMS`
+under `artifacts/merged-artifacts/<words>x<bits>_<variant>/`. The 1 KiB
+single-port LEF is `artifacts/merged-artifacts/256x32_DEFAULT/lef/RAM256.lef`.
+
+For the experimental 512 B and 1 KiB 1RW1R hard macros with zero
+antenna violations, DFFRAM #207 provides separate view bundles, siPath
+manifests and routed-netlist verification. Slew, capacitance and fanout
+violations remain open. [1RW1R views and signoff evidence](https://github.com/shalan/DFFRAM/blob/ef8e15abcc44b5109de6b35334cb7865f8322989/benchmarks/orram/receiver-diodes.md#downloading-the-verified-macro-views)
+
+### Compiler limits and historical x32 views
+
 The RAM compiler accepts the seven depths below with 8, 16, 24, 32, 40,
 48, 56 or 64 bits per word. Each supports byte writes and either one
 read/write port (1RW) or an additional independent read port (1RW1R).
@@ -92,19 +115,8 @@ benchmark macros are downloadable below. [Passing packaging run](https://github.
 | 1024 × 32 | 4 KiB | — | — |
 | 2048 × 32 | 8 KiB | — | — |
 
-For the released 32 × 32 and 256 × 32 single-port layouts, the matching
-streams are under `klayout_gds/` and `mag_gds/`. KLayout rejects the primary
-`gds/RAM32.gds`. The primary `gds/RAM256.gds` has 16-bit data ports.
-The archive also contains a 32 × 32 register file with two read ports and
-one write port. [Release file audit](./benchmarks/orram/README.md#prebuilt-release-views) ·
-[Release archive](https://github.com/AUCOHL/DFFRAM/releases/tag/2025.11.10)
-
-New CI packages keep the full views and a `SHA256SUMS` file for each
-hardened configuration under `artifacts/merged-artifacts/<words>x<bits>_<variant>/`.
-For example, the 1 KiB single-port LEF is
-`artifacts/merged-artifacts/256x32_DEFAULT/lef/RAM256.lef`. The main-branch
-release uses the archive that passed hardening, RTL verification and the
-packaged-view checks. [Release workflow](./.github/workflows/main.yml)
+The GDS stream column records the historical 2025.11.10 release audit.
+[Archived packaging measurements](./benchmarks/orram/README.md#prebuilt-release-views)
 
 The benchmark publishes two banked 1RW1R gate netlists and nine
 extracted Liberty corners per size.
