@@ -18,6 +18,12 @@ from librelane.steps import OpenROAD, OdbpyStep, Step
 __file_dir__ = Path(__file__).absolute().parent
 
 
+class STAPostPNR(OpenROAD.STAPostPNR):
+    # Keep the existing --from/--to step ID within the DFFRAM flow.
+    def get_script_path(self):
+        return str(__file_dir__ / "scripts" / "sta_post_pnr.tcl")
+
+
 @Step.factory.register()
 class PlaceRAM(OdbpyStep):
     id = "DFFRAM.PlaceRAM"

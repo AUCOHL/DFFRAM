@@ -126,6 +126,21 @@ jobs:
           "
 
           echo "PRODUCTS_PATH=products/$top" >> "$GITHUB_ENV"
+      - name: Read the hardened gate delays back in OpenSTA
+        run: |
+          export TOP="${PRODUCTS_PATH##*/}"
+          export NETLIST="$PWD/$PRODUCTS_PATH/nl/$TOP.nl.v"
+          pdk_root="$(jq -er .PDK_ROOT build/*/"$TOP"/runs/*/resolved.json)"
+          export CELL_LIB_DIR="$pdk_root/sky130A/libs.ref/sky130_fd_sc_hd/lib"
+          nix develop --command bash -eu -c '
+            for model in "$PRODUCTS_PATH"/lib/*/*.lib; do
+              corner="$(basename "$(dirname "$model")")"
+              export SDF="$PRODUCTS_PATH/sdf/$corner/${TOP}__${corner}.sdf"
+              export LIBERTY="$CELL_LIB_DIR/sky130_fd_sc_hd__${corner#*_}.lib"
+              test -s "$SDF"
+              sta -no_splash -exit verification/check_sdf.tcl
+            done
+          '
       - name: Simulate x32 RTL, routed single-port gates and synthesized dual-port gates
         if: matrix.width == '32' && matrix.variant == 'DEFAULT'
         env:
