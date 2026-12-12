@@ -6,6 +6,12 @@ read_liberty $libdir/lib/${scl}__tt_025C_1v80.lib
 read_lef $libdir/techlef/${scl}__nom.tlef
 read_lef $libdir/lef/$scl.lef
 read_def ram.def
+check_placement -verbose
+set connected [design_is_routed]
+drt::check_drc -output_file route.drc -marker_name handoff
+if {!$connected || ![file exists route.drc] || [file size route.drc] != 0} {
+    error "The candidate DEF failed routed connectivity or routing DRC"
+}
 write_db ram.odb
 write_verilog ram.v
 write_abstract_lef ram.lef

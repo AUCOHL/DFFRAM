@@ -199,7 +199,7 @@ def distance(point, a, b):
     )
 
 
-def choose_jump(point, layer, segments, shapes, span):
+def choose_jump(point, layer, segments, shapes, span, nearest_segment=False):
     """Try long segments near the receiver, on the upper layer's track grid."""
     transition = TRANSITIONS[layer]
     # The M1M2_PR lower enclosure is 320 × 260 nm on 340 nm met1 tracks.
@@ -217,6 +217,9 @@ def choose_jump(point, layer, segments, shapes, span):
         first, last = sorted((segment.start[axis], segment.end[axis]))
         if last - first < 8000:
             continue
+        segment_distance = (
+            distance(point, segment.start, segment.end) if nearest_segment else 0
+        )
         first_track = (
             first + 1300 - transition.origin + transition.pitch - 1
         ) // transition.pitch
@@ -236,7 +239,7 @@ def choose_jump(point, layer, segments, shapes, span):
                 for p in (a, b)
             ):
                 continue
-            rank = distance(point, a, b), first - last, a, b
+            rank = segment_distance, distance(point, a, b), first - last, a, b
             if best is None or rank < best[0]:
                 best = rank, segment, a, b
     return best[1:] if best else None
@@ -270,6 +273,11 @@ def main():
     )
     parser.add_argument("outdir", type=Path, help="Separate candidate output directory")
     parser.add_argument("--multiple", type=Decimal, default=Decimal(2))
+    parser.add_argument(
+        "--nearest-segment",
+        action="store_true",
+        help="Prefer the wire segment nearest the receiver before choosing a legal via site",
+    )
     parser.add_argument(
         "--span",
         type=int,
@@ -312,7 +320,9 @@ def main():
         if layer not in TRANSITIONS:
             continue
         point = locations[receiver.rsplit("/", 1)[0]]
-        candidate = choose_jump(point, layer, segments[net], shapes, args.span)
+        candidate = choose_jump(
+            point, layer, segments[net], shapes, args.span, args.nearest_segment
+        )
         if candidate is None:
             continue
         segment, a, b = candidate
