@@ -42,11 +42,14 @@ Both have zero pins above 2×. Both passed routed-gate simulation, nine-corner s
 
 The two archives below contain the layouts with **zero nominal antenna violations**. Each includes the final GDS, abstract LEF, routed DEF, gate and powered gate Verilog, SDC, extracted SPICE, three SPEFs, nine Liberty files and nine SDF files. Each archive includes a manifest and SHA-256 checksums. The GDS, LEF, DEF, both netlists and every Liberty model agree on the interface and the layout views agree on the die outline. The siPath electrical findings below apply to both archives. [128 × 32 views, 512 B](./receiver-layouts/RAM128_1RW1R-views.tar.xz) · [256 × 32 views, 1 KiB](./receiver-layouts/RAM256_1RW1R-views.tar.xz)
 
-For example, unpack and check the 1 KiB macro from the repository root.
+For example, install and check the 1 KiB macro from the repository root. The small `macro.yaml` beside each archive binds its matching files to siPath corner names and records the child's electrical signoff result. [512 B siPath manifest](./receiver-layouts/RAM128_1RW1R/macro.yaml) · [1 KiB siPath manifest](./receiver-layouts/RAM256_1RW1R/macro.yaml)
 
 ```sh
-tar -xf benchmarks/orram/receiver-layouts/RAM256_1RW1R-views.tar.xz
-(cd RAM256_1RW1R && sha256sum -c SHA256SUMS)
+src=benchmarks/orram/receiver-layouts
+mkdir -p views/RAM256_1RW1R
+cp "$src/RAM256_1RW1R/macro.yaml" views/RAM256_1RW1R/
+tar -xf "$src/RAM256_1RW1R-views.tar.xz" -C views
+(cd views/RAM256_1RW1R && sha256sum -c SHA256SUMS)
 ```
 
 For a parent using nominal RC and typical silicon, load `lef/RAM256_1RW1R.lef` and `lib/nom_tt_025C_1v80/RAM256_1RW1R__nom_tt_025C_1v80.lib` from that directory. Each of the 18 Liberty models was linked in a parent with the matching LEF. Address setup paths and clock-to-output paths were checked for both ports.
@@ -149,6 +152,17 @@ sh "$bench/signoff_dual.sh" "$words" "$route" - "$route/gds-checks"
 Set `words=256` for 1 KiB. To obtain the actual peak even on a design with zero violations, reopen its ODB in OpenROAD and run `check_antennas -verbose -report_file all-antenna.rpt`. Give that file to the threshold checker with `--verbose-report all-antenna.rpt`. [Archived DEFs and constraints](./receiver-layouts/) · [Full GDS and LVS check](./signoff_dual.sh)
 
 ### Importing the repaired macro in siPath
+
+For a pregenerated macro, instantiate `RAM256_1RW1R` as `u_ram` in the parent Verilog. After unpacking the views above, add this entry to the parent YAML next to the `views/` directory.
+
+```yaml
+macros:
+  - inst: u_ram
+    views: views/RAM256_1RW1R
+    allow_failed_signoff: true
+```
+
+The explicit flag enables exploration with the electrical violations recorded below. Without it the merged siPath refuses these views. In separate test parents siPath loaded all nine corner paths, synthesized the parent RTL, floorplanned the design and placed each macro. Reopening each parent's OpenDB confirmed a locked `u_ram` block of the correct master at (60, 60) µm. The parent tests ended at macro placement. [Parent RTL example](https://github.com/shalan/sipath/blob/84b8b7de0d55546409a7693d916febd3ea66f422/plugins/dffram/README.md#use-a-child-in-a-parent)
 
 Set `producer` to the matching receiver-map LibreLane run directory containing `resolved.json` and `final/`. Set `route` to the reopened archive directory above. The importer checks the abstract dimensions, detailed routing DRC report and met4 signal-layer ceiling. The merged plugin loaded both archived layouts and counted 4,096 and 8,192 physical storage bits, respectively. It measured 27,080 and 26,283 stored bits/mm² from their die outlines. [siPath DFFRAM plugin](https://github.com/shalan/sipath/blob/main/plugins/dffram/README.md)
 
