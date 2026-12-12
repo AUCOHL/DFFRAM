@@ -5,10 +5,11 @@
 import os
 import math
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 from decimal import Decimal
 
 import yaml
+from librelane.common import Path as ConfigPath
 from librelane.config import Variable, Config
 from librelane.logging import warn
 from librelane.state import DesignFormat
@@ -51,6 +52,11 @@ class PlaceRAM(OdbpyStep):
             "Select hierarchical, edge, byte, paired or bit-column RAM placement.",
             default="hierarchical",
         ),
+        Variable(
+            "RECEIVER_DIODE_MAP",
+            Optional[ConfigPath],
+            "CSV of signal nets and bank control pins to protect during column placement.",
+        ),
     ]
 
     def get_script_path(self):
@@ -70,6 +76,8 @@ class PlaceRAM(OdbpyStep):
             raw.append("--balance-mux-rows")
         if self.config["WORD_ROW_LAYOUT"] != "hierarchical":
             raw.extend(["--word-rows", self.config["WORD_ROW_LAYOUT"]])
+        if self.config["RECEIVER_DIODE_MAP"] is not None:
+            raw.extend(["--receiver-diode-map", str(self.config["RECEIVER_DIODE_MAP"])])
         return raw
 
     def run(self, state_in, **kwargs):

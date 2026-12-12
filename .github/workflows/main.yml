@@ -151,6 +151,19 @@ jobs:
           make -C verification gate-level VARIANT=1RW1R GATE_NETLIST="$PWD/products/$dual/nl/$dual.nl.v"
           INPUT_ODB="$PWD/products/$dual/odb/$dual.odb" BITS=32 COLUMN_LAYOUT=1 \
             nix develop --command openroad -no_init -exit verification/check_word_rows.tcl
+      - name: Verify receiver-directed diode placement and gates
+        if: matrix.count == '128' && matrix.width == '32' && matrix.variant == 'DEFAULT'
+        run: |
+          top=RAM128_1RW1R
+          PDK_ROOT="$(jq -er .PDK_ROOT build/*/RAM128/runs/*/resolved.json)"
+          export PDK_ROOT
+          nix develop --command ./dffram.py 128x32 --manual-pdk --pdk-root "$PDK_ROOT" \
+            -p sky130A -s sky130_fd_sc_hd -v 1RW1R --latch --banked-dual-read \
+            --receiver-diode-map verification/tests/receiver_diodes.csv \
+            --to OpenROAD.GeneratePDN --run-tag receiver-diodes
+          INPUT_ODB="$PWD/products/$top/odb/$top.odb" RECEIVER_MAP="$PWD/verification/tests/receiver_diodes.csv" nix develop --command \
+            openroad -no_init -exit verification/check_receiver_diodes.tcl
+          make -C verification gate-level WORDS=128 VARIANT=1RW1R GATE_NETLIST="$PWD/products/$top/nl/$top.nl.v"
       - name: Verify word-row placement
         if: matrix.count == '32' && matrix.width == '32' && matrix.variant == 'DEFAULT'
         run: |

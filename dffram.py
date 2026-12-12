@@ -73,6 +73,11 @@ from librelane.flows import cloup_flow_opts, Flow
     is_flag=True,
     help="Share read registers across 32 words and gate inactive write paths (experimental SKY130 HD 1RW1R).",
 )
+@cloup.option(
+    "--receiver-diode-map",
+    type=cloup.Path(exists=True, dir_okay=False, resolve_path=True),
+    help="Place protection diodes beside bank control pins listed in a net,pin CSV.",
+)
 @cloup_flow_opts(accept_config_files=False)
 @cloup.argument("size", default="32x32", nargs=1)
 def main(
@@ -100,6 +105,7 @@ def main(
     word_rows,
     compact_read_drivers,
     banked_dual_read,
+    receiver_diode_map,
     **kwargs,
 ):
     if variant == "DEFAULT":
@@ -139,6 +145,10 @@ def main(
             exit(os.EX_USAGE)
         compact_read_drivers = True
         word_rows = word_rows or "columns"
+
+    if receiver_diode_map and (not banked_dual_read or word_rows != "columns"):
+        err("--receiver-diode-map requires --banked-dual-read with column placement.")
+        exit(os.EX_USAGE)
 
     if word_rows and (building_blocks != "ram" or variant not in (None, "1RW1R")):
         err("--word-rows requires a 1RW or 1RW1R RAM.")
@@ -228,6 +238,9 @@ def main(
             "PACK_CONTROL_COLUMNS": pack_control_columns,
             "BALANCE_MUX_ROWS": balance_mux_rows,
             "WORD_ROW_LAYOUT": word_rows or "hierarchical",
+            **(
+                {"RECEIVER_DIODE_MAP": receiver_diode_map} if receiver_diode_map else {}
+            ),
             **({"VERILOG_DEFINES": synth_defines} if synth_defines else {}),
             "VERILOG_FILES": [
                 block_definitions_used,
