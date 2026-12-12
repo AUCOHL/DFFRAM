@@ -58,9 +58,12 @@ module dual_port_activity #(parameter WORDS = 128, CYCLES = 512);
             data = state;
             expected0 = mem[a0]; expected1 = mem[a1];
             @(posedge clk); #1;
-            if ((mask == 0 && q0 !== expected0) || q1 !== expected1)
-                $fatal(1, "Cycle %0d got %h/%h, expected %h/%h, mask %h",
-                    i, q0, q1, expected0, expected1, mask);
+            if (mask == 0 && q0 !== expected0)
+                $fatal(1, "Cycle %0d port 0 addr=%0d expected=%h got=%h",
+                    i, a0, expected0, q0);
+            if (q1 !== expected1)
+                $fatal(1, "Cycle %0d port 1 addr=%0d expected=%h got=%h, port 0 addr=%0d mask=%h data=%h",
+                    i, a1, expected1, q1, a0, mask, data);
             for (b = 0; b < 4; b = b + 1)
                 if (mask[b]) mem[a0][8*b+:8] = data[8*b+:8];
         end

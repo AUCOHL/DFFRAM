@@ -56,6 +56,51 @@ read/write collisions are outside this comparison. The directed simulation
 uses unit-delay functional cells. Timing is measured separately using
 extracted parasitics. [Directed regression](../../verification/tests/dual_port_reads.v) · [Activity regression](./dual_port_activity.v)
 
+### ORRAM gate-level verification
+
+We generated native SKY130 HD 1RW1R gates with OpenROAD `93e80ffb10` and
+simulated them with Icarus 12.0 and the functional cell models. The table
+shows the placed-netlist workload at both depths. The test initialized every
+address before cycle 0. On a masked write it checked the independent read
+port at a different address.
+
+| Storage latch | Column mux ratio | 128 × 32 | 256 × 32 |
+| --- | ---: | --- | --- |
+| Automatic (`dlxtn_1`) | 1 | Fail, returned write data | Fail, returned write data |
+| Explicit positive-transparent (`dlxtp_1`) | 1 | Pass, 512 cycles | Pass, 512 cycles |
+| Explicit positive-transparent (`dlxtp_1`) | 2 | Fail, unknown read bits | Fail, unknown read bits |
+| Explicit positive-transparent (`dlxtp_1`) | 4 | Fail, unknown read bits | Fail, unknown read bits |
+
+At 128 words, a masked write to address 37 drove `f7358c98`. The
+automatic-latch netlist returned that value from address 14, which held
+`c11ad33b`. At 256 words, a masked write to address 62 drove `6fa2ea31`.
+Address 24 returned it in place of `0ec7ff2e`. The unselected word clock
+stays low, leaving a negative-transparent storage latch open. The
+128-word automatic-latch netlist reproduced the error after detailed routing.
+[Storage and clock connections](https://github.com/The-OpenROAD-Project/OpenROAD/blob/93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b/openroad/ram/src/ram.cpp#L151)
+
+The routed PPA comparison uses the positive-transparent latch with mux 1.
+Both native and registered ORRAM passed 896 read checks over 512 cycles
+at each depth. Both registered macros also passed the directed two-port
+regression. The CSV records the netlist stage and SHA-256 for each measured
+case, with addresses, mask, input and observed read data for failures.
+[ORRAM gate results (CSV)](./1rw1r-orram-gates.csv) · [Routed PPA and verification](./1rw1r-results.csv)
+
+To reproduce one placed-netlist case, set `PDK_ROOT` to the directory
+containing `sky130A` and use the pinned OpenROAD and Icarus tools.
+The script returns the simulator exit status. These examples reproduce the
+256-word retention failure and the passing reference, respectively.
+
+```sh
+sh benchmarks/orram/check_orram_gates.sh 256 1 auto     compare-256/auto-mux1
+sh benchmarks/orram/check_orram_gates.sh 256 1 positive compare-256/positive-mux1
+```
+
+Use `128` for the 512-byte macro and `2` or `4` for the other mux ratios.
+[Placed-netlist reproducer](./check_orram_gates.sh)
+
+### Routed layout checks
+
 The independent routing DRC reopens the saved OpenDB. Magic DRC runs on
 the streamed layout, KLayout XOR compares the two independently streamed
 GDS layouts, and Netgen compares the extracted layout with power-aware
@@ -206,17 +251,7 @@ The paper uses 64-bit words for its capacity sweep and gives no timing
 or power values for these x32 dual-port cases. We generated both depths
 from the native source with one read/write port, one dedicated read port,
 eight-bit masking, latch storage and column mux 1.
-[Paper, Section IV](https://arxiv.org/html/2607.12244v1#S4) · [Pinned ORRAM source](https://github.com/The-OpenROAD-Project/OpenROAD/tree/93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b/openroad/ram)
-
-The automatic SKY130 latch selection failed gate simulation at 128 words.
-On a masked write the peer address should have returned `c11ad33b`.
-Both ports returned the current input `f7358c98`. The inactive word
-clock stays low, leaving the generator's active-low `dlxtn_1` transparent.
-Selecting `-storage_cell sky130_fd_sc_hd__dlxtp_1` restored retention.
-At both depths the smaller mux-2 and mux-4 implementations with this
-latch returned unknown data on the independent read port of the placed
-gate netlist. The mux-1 routed netlists passed the checked workload at both sizes.
-[Native storage and clock connections](https://github.com/The-OpenROAD-Project/OpenROAD/blob/93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b/openroad/ram/src/ram.cpp#L151)
+[Paper, Section IV](https://arxiv.org/html/2607.12244v1#S4) · [Pinned ORRAM source](https://github.com/The-OpenROAD-Project/OpenROAD/tree/93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b/openroad/ram) · [Gate checks across storage and mux settings](#orram-gate-level-verification)
 
 Native ORRAM has combinational reads and no port enables. For the
 registered comparison, four additional physical rows contain 64 output

@@ -4,6 +4,7 @@
 # Set ROUTED_LEF to a filename to run the native router and export an abstract.
 # Set BEHAVIORAL_VERILOG to export the behavioral model of the same configuration.
 # READ_PORTS adds dedicated read ports alongside the read/write port.
+# PLACED_NETLIST exports the generated gates when routing is disabled.
 # ROUTED_PREFIX exports the routed DEF, OpenDB and gate netlist for extraction.
 # Set CELL_AREAS to export instance counts and summed physical area by master.
 # Set PIN_SPANS with ROUTED_LEF to measure the spans of placed signal pins.
@@ -50,6 +51,10 @@ if {[info exists ::env(ROUTED_LEF)]} {
     }
 } else {
     generate_ram_netlist {*}$options
+    if {[info exists ::env(PLACED_NETLIST)]} {
+        ord::design_created
+        write_verilog $::env(PLACED_NETLIST)
+    }
 }
 if {[info exists ::env(CELL_AREAS)]} {
     source [file join [file dirname [info script]] cell_areas.tcl]

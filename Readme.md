@@ -68,10 +68,29 @@ blocks are as follows:
 > That stuff you see on the right of each image? It's clock gates, decoders and
 > the like. Don't worry about it.
 
-The RAM compiler accepts 8–64 bits per word in eight-bit increments. At
-32 bits per word, the largest supported macro is 2048 × 32 (8 KiB). The
-largest overall is 2048 × 64 (16 KiB). The depths below apply to both 1RW
-and 1RW1R. [Compiler configuration](./models/ram/config.yml)
+## Available macro sizes
+
+The RAM compiler accepts the seven depths below with 8, 16, 24, 32, 40,
+48, 56 or 64 bits per word. Each supports byte writes and either one
+read/write port (1RW) or an additional independent read port (1RW1R).
+The largest configurations are 2048 × 32 (8 KiB) for x32 and 2048 × 64
+(16 KiB) overall. [RAM configuration](./models/ram/config.yml)
+
+| 32-bit RAM (words × bits) | Capacity | 1RW layout in release 2025.11.10 | Routed 1RW1R netlist and Liberty in this benchmark |
+| --- | ---: | :---: | :---: |
+| 8 × 32 | 32 B | — | — |
+| 32 × 32 | 128 B | Yes | — |
+| 128 × 32 | 512 B | Yes | Yes |
+| 256 × 32 | 1 KiB | Yes | Yes |
+| 512 × 32 | 2 KiB | — | — |
+| 1024 × 32 | 4 KiB | — | — |
+| 2048 × 32 | 8 KiB | — | — |
+
+The release archive includes GDS and LEF for the three single-port RAMs
+and a 32 × 32 register file with two read ports and one write port.
+The benchmark publishes the two banked 1RW1R gate netlists and nine
+extracted Liberty corners per size. [Release archive](https://github.com/AUCOHL/DFFRAM/releases/tag/2025.11.10) ·
+[Routed gate netlists](./benchmarks/orram/verified-netlists) · [Liberty models](./benchmarks/orram/verified-timing)
 
 > The released 1RW1R design has an undriven second read port at 32 words
 > and above. This branch includes the wiring fix. Both ports passed
@@ -79,18 +98,6 @@ and 1RW1R. [Compiler configuration](./models/ram/config.yml)
 > synthesized gate netlists. Both banked routed latch netlists passed the
 > directed and workload tests with zero detailed-router violations. [Release issue](https://github.com/AUCOHL/DFFRAM/issues/198) ·
 > [Dual-port routing, benchmarks and verification](./benchmarks/orram/1rw1r.md)
-
-
-* RAM
-  * 8 words with byte write enable (1RW and 1RW1R).
-  * 32 words with byte write enable (1RW and 1RW1R).
-  * 128 words with byte write enable (1RW and 1RW1R).
-  * 256 words with byte write enable (1RW and 1RW1R).
-  * 512 words with byte write enable (1RW and 1RW1R).
-  * 1024 words with byte write enable (1RW and 1RW1R).
-  * 2048 words with byte write enable (1RW and 1RW1R).
-* Register File
-  * 32 x 32-bit words (2R1W)
 
 The [LibreLane flow](./librelane_plugin_dffram/flows.py) defines the placement,
 routing, extraction and layout verification steps.
@@ -139,6 +146,13 @@ registered ORRAM. Their typical setup-limited periods are 11.790 ns and
 17.774 ns, respectively. Both embedded layouts passed Magic and KLayout DRC
 and matched in Netgen LVS. Antenna and electrical violations keep signoff open.
 [Dual-port benchmarks, verification and netlists](./benchmarks/orram/1rw1r.md)
+
+In SKY130 HD gate simulation at both depths, native ORRAM's automatic
+latch selection at column mux 1 failed to retain data at an independent
+read address. With a positive-transparent storage latch, mux 2 and mux 4
+returned unknown read bits. Mux 1 passed with this latch. The routed PPA
+table uses the passing mux-1 native and registered ORRAM configurations.
+[ORRAM gate-level results and reproducer](./benchmarks/orram/1rw1r.md#orram-gate-level-verification)
 
 The following historical comparison uses 32-bit words.
 

@@ -1,0 +1,14 @@
+words,bits,stage,read_interface,latch_selection,storage_cell,column_mux_ratio,workload_result,completed_cycles,first_failure_cycle,write_addr,read_addr,write_mask_hex,write_data_hex,expected_q1_hex,observed_q1_hex,netlist_sha256
+128,32,placed,native_async,automatic,sky130_fd_sc_hd__dlxtn_1,1,FAIL,0,0,37,14,e,f7358c98,c11ad33b,f7358c98,5851d86acbab2b60b14366ee9dcbf2f11865f271415cd79356527e3680abe705
+128,32,placed,native_async,explicit,sky130_fd_sc_hd__dlxtp_1,1,PASS,512,,,,,,,,21c3899422f24529dab7e3fbdd4ad4b47774a8104ca091b499407eb4842e4908
+128,32,placed,native_async,explicit,sky130_fd_sc_hd__dlxtp_1,2,FAIL,0,0,37,14,e,f7358c98,c11ad33b,XXXXXXXX,8306dcf170e8d9023144073413e20c7ee7845a28be2e6dc4e242a2eceaca5986
+128,32,placed,native_async,explicit,sky130_fd_sc_hd__dlxtp_1,4,FAIL,0,0,37,14,e,f7358c98,c11ad33b,XXXXXXXX,9b9dac98819cc727249be2e9f950fb99c710d688b2158230a35835c363160f2e
+128,32,routed,native_async,automatic,sky130_fd_sc_hd__dlxtn_1,1,FAIL,0,0,37,14,e,f7358c98,c11ad33b,f7358c98,9d62c54009f21184c313107c6bfc44ef10016e2279bf899c3d39a568c844de68
+128,32,routed,native_async,explicit,sky130_fd_sc_hd__dlxtp_1,1,PASS,512,,,,,,,,84572d4bd512120e2ccf07609c7966584d8ab01af3c928054d4dae89ef4851dd
+128,32,routed,registered,explicit,sky130_fd_sc_hd__dlxtp_1,1,PASS,512,,,,,,,,cc819dee6f3c7c2eafde0086b5c6c167d67b53eec205247fcfd7d2a3b5f2f024
+256,32,placed,native_async,automatic,sky130_fd_sc_hd__dlxtn_1,1,FAIL,0,0,62,24,1,6fa2ea31,0ec7ff2e,6fa2ea31,c2242a4542269e865610a29d3b568e6cf3ef1ee107e8620f1c5d660fb29e8633
+256,32,placed,native_async,explicit,sky130_fd_sc_hd__dlxtp_1,1,PASS,512,,,,,,,,b547ea90514e95fde687abd4340c0a1110e909c1f8dc07c7aff509ae5980ee8d
+256,32,placed,native_async,explicit,sky130_fd_sc_hd__dlxtp_1,2,FAIL,0,0,62,24,1,6fa2ea31,0ec7ff2e,0XXXxxXX,be25d974781539486a752f42546140fdb347e9adff5db265bd14a62ca979a740
+256,32,placed,native_async,explicit,sky130_fd_sc_hd__dlxtp_1,4,FAIL,0,0,62,24,1,6fa2ea31,0ec7ff2e,xxxxxxxx,b189878e9bb99a13f2b6871efa33c1c62fa49ce093f5f64a85b48a485e9f12c5
+256,32,routed,native_async,explicit,sky130_fd_sc_hd__dlxtp_1,1,PASS,512,,,,,,,,929fd5c1b77025bf0211d861ecf28c3a9d9e8eb356478c3da765893de0d38ff2
+256,32,routed,registered,explicit,sky130_fd_sc_hd__dlxtp_1,1,PASS,512,,,,,,,,04ae0adb441c7d9829db346fbc164033714c3a7d4a031bfe084400f1c583f54e
