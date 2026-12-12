@@ -93,6 +93,13 @@ The archive also contains a 32 × 32 register file with two read ports and
 one write port. [Release file audit](./benchmarks/orram/README.md#prebuilt-release-views) ·
 [Release archive](https://github.com/AUCOHL/DFFRAM/releases/tag/2025.11.10)
 
+New CI packages keep the full views and a `SHA256SUMS` file for each
+hardened configuration under `artifacts/merged-artifacts/<words>x<bits>_<variant>/`.
+For example, the 1 KiB single-port LEF is
+`artifacts/merged-artifacts/256x32_DEFAULT/lef/RAM256.lef`. The main-branch
+release uses the archive that passed hardening, RTL verification and the
+packaged-view checks. [Release workflow](./.github/workflows/main.yml)
+
 The benchmark publishes two banked 1RW1R gate netlists and nine
 extracted Liberty corners per size.
 [Routed gate netlists](./benchmarks/orram/verified-netlists) · [Liberty models](./benchmarks/orram/verified-timing)

@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Check out Git repository
-        uses: actions/checkout@v2
+        uses: actions/checkout@v5
       - name: Lint
         run: make lint
   verify_models:
@@ -109,8 +109,12 @@ jobs:
       - name: Run
         run: |
           building_blocks=ram
+          top="RAM${{ matrix.count }}"
           if [ "${{ matrix.variant }}" == "2R1W" ]; then
             building_blocks=rf
+            top=DFFRF_2R1W
+          elif [ "${{ matrix.variant }}" != "DEFAULT" ]; then
+            top="${top}_${{ matrix.variant }}"
           fi
 
           nix develop --command bash -c "\
@@ -121,7 +125,7 @@ jobs:
               -b $building_blocks\
           "
 
-          echo "PRODUCTS_PATH=$(echo products/*)" >> $GITHUB_ENV
+          echo "PRODUCTS_PATH=products/$top" >> "$GITHUB_ENV"
       - name: Simulate x32 RTL, routed single-port gates and synthesized dual-port gates
         if: matrix.width == '32' && matrix.variant == 'DEFAULT'
         env:
@@ -147,17 +151,6 @@ jobs:
           make -C verification gate-level VARIANT=1RW1R GATE_NETLIST="$PWD/products/$dual/nl/$dual.nl.v"
           INPUT_ODB="$PWD/products/$dual/odb/$dual.odb" BITS=32 COLUMN_LAYOUT=1 \
             nix develop --command openroad -no_init -exit verification/check_word_rows.tcl
-      # - name: Upload Build Folder [TEMP]
-      #   uses: actions/upload-artifact@v3
-      #   if: always()
-      #   with:
-      #     name: BUILD_${{ matrix.count }}x${{ matrix.width }}_${{ matrix.variant }}
-      #     path: ./build
-      - name: Upload Final Views
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.count }}x${{ matrix.width }}_${{ matrix.variant }}
-          path: ${{ env.PRODUCTS_PATH }}
       - name: Verify word-row placement
         if: matrix.count == '32' && matrix.width == '32' && matrix.variant == 'DEFAULT'
         run: |
@@ -178,52 +171,82 @@ jobs:
               done
             done
           '
-  publish:
-    name: Publish Release
-    if: always()
+      - name: Record checksums of the hardened views
+        run: |
+          cd "$PRODUCTS_PATH"
+          find . -type f -print0 | sort -z | xargs -0 -r sha256sum > "$RUNNER_TEMP/SHA256SUMS"
+          test -s "$RUNNER_TEMP/SHA256SUMS"
+          mv "$RUNNER_TEMP/SHA256SUMS" .
+      - name: Upload final views for this size and variant
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.count }}x${{ matrix.width }}_${{ matrix.variant }}
+          path: ${{ env.PRODUCTS_PATH }}
+          if-no-files-found: error
+          overwrite: true
+  package:
+    name: Check release package
     needs: [harden, verify_models]
     runs-on: ubuntu-24.04
+    outputs:
+      sha256: ${{ steps.archive.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*x*_*'
+          path: artifacts/merged-artifacts
+          merge-multiple: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install release view readers
+        run: |
+          python -m pip install --only-binary=:all: klayout==0.30.13 PyYAML==6.0.3
+      - name: Validate and archive the per-configuration directories
+        id: archive
+        run: |
+          for dir in artifacts/merged-artifacts/*; do
+            (cd "$dir" && sha256sum --strict --quiet -c SHA256SUMS)
+          done
+          python .github/scripts/check_release_views.py artifacts/merged-artifacts
+          tar -czf merged-artifacts.tgz artifacts/merged-artifacts
+          echo "sha256=$(sha256sum merged-artifacts.tgz | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: merged-artifacts
+          path: merged-artifacts.tgz
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+  publish:
+    name: Publish Release
+    needs: package
+    if: github.repository == 'AUCOHL/DFFRAM' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    concurrency: dffram-publish-release
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Export Repo URL
-        shell: bash
-        run: echo "REPO_URL=https://github.com/${{ github.repository }}.git" >> $GITHUB_ENV
-      - name: Export Branch Name
-        shell: bash
-        run: echo "BRANCH_NAME=${GITHUB_REF##*/}" >> $GITHUB_ENV
-      - name: Generate Tag
+      - uses: actions/download-artifact@v4
+        with:
+          name: merged-artifacts
+      - name: Verify the archive and generate the release tag
+        env:
+          ARCHIVE_SHA256: ${{ needs.package.outputs.sha256 }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          BRANCH_NAME: ${{ github.ref_name }}
         run: |
-          echo "NEW_TAG=NO_NEW_TAG" >> $GITHUB_ENV
-          if [ "${{ github.event_name }}" != "pull_request" ] && [ "${{ env.BRANCH_NAME }}" = "main" ]; then
-            python3 ./.github/scripts/generate_tag.py
-          fi
-      - name: Merge Artifacts
-        uses: actions/upload-artifact/merge@v4
-        with:
-          delete-merged: true
-      - name: Download Artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: ./artifacts
+          echo "$ARCHIVE_SHA256  merged-artifacts.tgz" | sha256sum --strict -c -
+          python3 .github/scripts/generate_tag.py
       - name: Create Release
         if: env.NEW_TAG != 'NO_NEW_TAG'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          export PATH=$PATH:$(go env GOPATH)/bin
-          go install github.com/tcnksm/ghr@latest
-          shopt -s nullglob
-          for artifact in ./artifacts/*; do
-            echo "Uploading $artifact to release…"
-            gzipped=./$(basename $artifact).tgz
-            tar -czvf $gzipped $artifact
-            ghr\
-              -owner AUCOHL\
-              -repository DFFRAM\
-              -commitish main\
-              -token ${{ secrets.GITHUB_TOKEN }}\
-              -replace\
-              $NEW_TAG\
-              $gzipped
-            echo "Done with $artifact."
-          done
+          gh release create "$NEW_TAG" merged-artifacts.tgz --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "$NEW_TAG" --notes "Hardened macro views grouped by size and port variant."

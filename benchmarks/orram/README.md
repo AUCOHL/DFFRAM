@@ -87,7 +87,7 @@ the primary RAM32 stream. The release tarball SHA-256 is
 `c29829af32ad665f889845dc0ff0f05377ece857f53d645a2168636b336f6e2a`.
 [Release and physical views](https://github.com/AUCOHL/DFFRAM/releases/tag/2025.11.10)
 
-The release workflow combines 8-, 16- and 32-bit builds into one directory.
+The workflow used for that release combined 8-, 16- and 32-bit builds into one directory.
 Different builds use identical filenames for each depth and for the run
 metrics. A later green CI run at `6d72999` packaged a RAM256 DEF with eight
 data pins beside a 32-bit LEF, gate netlist and Liberty. The individual
@@ -96,6 +96,15 @@ consistent widths across DEF, LEF, gate Verilog, Liberty and GDS when
 extracted into separate directories. The two published 1RW1R benchmark
 netlists come from their individual routed runs. [Merged artifact run](https://github.com/AUCOHL/DFFRAM/actions/runs/48947743585) ·
 [Per-configuration artifact run](https://github.com/AUCOHL/DFFRAM/actions/runs/48954804627) · [Release workflow](../../.github/workflows/main.yml)
+
+The updated workflow downloads each successful hardening job into its own
+directory, checks the producer's SHA-256 for every file, and checks the
+interface against the requested size and port variant in DEF, LEF, both
+gate netlists, every Liberty corner and the GDS streams. It also compares
+the DEF and GDS dimensions with the LEF. The PR builds the same archive
+as a main-branch run. Publication requires successful hardening, RTL
+verification and packaging, and verifies the archive digest before attaching
+it to the tested commit's release. [Packaged-view checker](../../.github/scripts/check_release_views.py)
 
 ## Density and closure
 
