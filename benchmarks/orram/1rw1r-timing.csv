@@ -89,3 +89,21 @@ DFFRAM banked,256,32,ff_n40C_1v95,max,16.5,2.765473,2.542613,10.97614,0.003541,2
 "ORRAM mux 1, native async",256,32,tt_025C_1v80,max,16.5,-6.406291,0.686023,22.91339,0.007100,0.686023
 "ORRAM mux 1, native async",256,32,ss_100C_1v60,max,16.5,-17.760446,1.407928,34.26154,0.001091,1.407928
 "ORRAM mux 1, native async",256,32,ff_n40C_1v95,max,16.5,-1.688539,-0.049130,18.19275,0.004210,-0.049131
+"DFFRAM banked, paired antenna diodes (met4)",128,32,tt_025C_1v80,nom,16.5,2.679445,2.304157,11.13116,0.000000,2.304157
+"DFFRAM banked, paired antenna diodes (met4)",128,32,ss_100C_1v60,nom,16.5,0.962621,1.634557,14.58057,0.002904,1.634557
+"DFFRAM banked, paired antenna diodes (met4)",128,32,ff_n40C_1v95,nom,16.5,3.410987,2.551288,9.68164,0.001807,2.551288
+"DFFRAM banked, paired antenna diodes (met4)",128,32,tt_025C_1v80,min,16.5,2.797134,2.338364,10.90637,0.000320,2.338364
+"DFFRAM banked, paired antenna diodes (met4)",128,32,ss_100C_1v60,min,16.5,1.172939,1.696367,14.15424,0.000057,1.696367
+"DFFRAM banked, paired antenna diodes (met4)",128,32,ff_n40C_1v95,min,16.5,3.479217,2.575387,9.54211,0.000273,2.575387
+"DFFRAM banked, paired antenna diodes (met4)",128,32,tt_025C_1v80,max,16.5,2.579435,2.286237,11.27844,0.000000,2.286237
+"DFFRAM banked, paired antenna diodes (met4)",128,32,ss_100C_1v60,max,16.5,0.800043,1.608225,14.88287,0.000000,1.608225
+"DFFRAM banked, paired antenna diodes (met4)",128,32,ff_n40C_1v95,max,16.5,3.355257,2.538770,9.77466,0.000000,2.538770
+"DFFRAM banked, paired antenna diodes (met4)",256,32,tt_025C_1v80,nom,16.5,2.268231,2.309226,11.96832,0.002391,2.309226
+"DFFRAM banked, paired antenna diodes (met4)",256,32,ss_100C_1v60,nom,16.5,0.070457,1.724282,16.36340,0.002157,1.724282
+"DFFRAM banked, paired antenna diodes (met4)",256,32,ff_n40C_1v95,nom,16.5,3.177009,2.521143,10.14673,0.000373,2.521143
+"DFFRAM banked, paired antenna diodes (met4)",256,32,tt_025C_1v80,min,16.5,2.405944,2.353448,11.68927,0.000577,2.353448
+"DFFRAM banked, paired antenna diodes (met4)",256,32,ss_100C_1v60,min,16.5,0.356077,1.786968,15.78979,0.000974,1.786968
+"DFFRAM banked, paired antenna diodes (met4)",256,32,ff_n40C_1v95,min,16.5,3.258125,2.559774,9.98395,0.000099,2.559774
+"DFFRAM banked, paired antenna diodes (met4)",256,32,tt_025C_1v80,max,16.5,2.157539,2.267233,12.18536,0.000222,2.267233
+"DFFRAM banked, paired antenna diodes (met4)",256,32,ss_100C_1v60,max,16.5,-0.155006,1.698511,16.81299,0.001489,1.698511
+"DFFRAM banked, paired antenna diodes (met4)",256,32,ff_n40C_1v95,max,16.5,3.120466,2.487186,10.26300,0.001966,2.487186

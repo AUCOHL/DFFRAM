@@ -81,8 +81,85 @@ The dedicated PPA comparison above uses the common benchmark SDC.
 In a separate 128-word placement trial, 23 metal jumpers reduced estimated
 global-routing antenna violations from 12 to 3. Adding protection diodes with
 the native router reached 98.7% utilization and left overlapping cells.
-Reserving diode sites near the long control nets is the next placement change
-to test. The tables use the legal, fully routed macros.
+The following placement experiment reserves diode sites before routing.
+
+### Placing antenna diodes beside their receivers
+
+We added one SKY130 HD `diode_2` to each of the four write-enable inputs
+and the read-enable input of each 128-word bank. The generated structural
+netlist connects each diode to the buffer’s input. The placer reserves
+two sites and places the diode immediately beside that buffer before
+inserting fillers. On the 256-word macro it also moves the 14 existing
+read-address diodes beside their receivers. The two diodes on `A1[5]`
+were each 82.52 µm from their receiver by cell-origin Manhattan distance.
+After pairing, their cells abut and their origins are 0.92 µm apart.
+
+| Words × bits | New / relocated diodes | Violating nets, before → after | Violating pins, before → after | Worst multiple of limit | TT setup period, ns | TT workload power, mW |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 128 × 32 | 5 / 0 | 31 → 27 | 51 → 41 | 4.820 → 3.382 | 11.224 → 11.131 | 3.858 → 3.883 |
+| 256 × 32 | 10 / 14 | 87 → 76 | 121 → 104 | 7.016 → 5.802 | 11.790 → 11.968 | 7.012 → 7.001 |
+
+All five targeted control nets cleared at 128 words. The worst one,
+`WE0[0]`, went from 4.820× to 0.250× its applicable limit. At 256 words
+`A1[5]` fell from 7.016× to 0.167× and all four write-enable inputs
+cleared. The remaining worst case is the top-level `EN1` receiver at
+`DEC1.AND0/B`, which is on a separate net from the per-bank enables.
+The full reroute cleared 21 prior net violations and introduced 17 others
+at 128 words. At 256 words those counts were 68 and 57.
+
+Length helps identify candidates. On the original 128-word route `WE0[0]`
+ranked 359th of 6,526 nets by total detailed-route length (360.55 µm).
+In each baseline, 15 of the 100 longest nets violated antenna rules.
+At 256 words, 57 of the 87 violating nets already had at least one
+connected diode. The CSV ranks each failing net by its worst measured
+ratio divided by its applicable limit. It includes the receiving pin,
+layer, wire length, length rank and number of attached diodes.
+[Per-net antenna and wire-length results](./1rw1r-antenna.csv) · [SKY130 antenna rules](https://skywater-pdk.readthedocs.io/en/main/rules/antenna.html)
+
+Both trial macros completed met4 detailed routing and the reopened routing
+DRC with zero violations. The 128-word die dimensions stayed at 376.74 ×
+397.12 µm. The 256-word die narrowed from 388.24 to 387.32 µm at the same
+788.80 µm height. Both trial layouts had zero Magic DRC errors, zero
+KLayout stream-out XOR differences and matching Netgen LVS. Latch and
+flip-flop RTL, placed gates and both exact routed netlists passed the
+directed test. Both routed netlists passed the same 512-cycle workload.
+
+The 128-word trial meets setup and hold at 16.5 ns in all nine corners.
+The 256-word trial has −0.155 ns setup slack at slow silicon and maximum
+RC, on the path from `A0[7]` to a word-clock gate. Its setup-limited
+period there is 16.813 ns. The original 256-word layout has +0.071 ns
+setup margin in that corner. The published timing models and main ORRAM
+comparison use the original layouts. [All trial and baseline corners](./1rw1r-timing.csv)
+
+To reproduce the trial, apply the patch to the benchmark revision in a
+separate checkout and run the met4 measurement commands below. OpenROAD’s
+`check_antennas -net <name> -verbose` reports ratios on passing nets as
+well. `report_wire_length -net {*} -detailed_route -file wires.rpt` records
+the per-net lengths from the reopened database.
+[Experimental placement patch](./diode-pairs.patch) · [Benchmark revision](https://github.com/shalan/DFFRAM/commit/6d72999f9e4e30103c904459d382ad91a6c5051d)
+
+## Macro timing views
+
+DFFRAM’s LibreLane `OpenROAD.STAPostPNR` step generated nine Liberty files
+and nine SDF files for each embedded benchmark, using the exact routed gate
+netlist, producer SDC and extracted SPEFs. The Liberty files describe a
+single hard macro at each of three process corners and three interconnect
+corners. They contain setup, hold and clock-to-output arcs. We linked all
+18 models, one at a time, into a parent with the matching macro LEF and
+checked address setup and clock-to-output paths on both ports.
+[DFFRAM flow](../../librelane_plugin_dffram/flows.py)
+
+Each archive contains nine Liberty files and a manifest with the source
+revisions and SHA-256 hashes of the routed inputs and models. The layouts
+retain the signoff findings in the verification table.
+[512 B Liberty models](./verified-timing/RAM128_1RW1R-liberty.zip) · [1 KiB Liberty models](./verified-timing/RAM256_1RW1R-liberty.zip)
+
+The compiler supports 2048 × 32 (8 KiB) and 2048 × 64 (16 KiB). We
+elaborated the banked dual-port RTL at both sizes and counted 65,536 and
+131,072 storage latches, respectively. We also elaborated the 2048 × 64
+single-port RTL. The largest dual-port macro with routed gate verification
+in this benchmark is 256 × 32.
+[Supported sizes](../../models/ram/config.yml) · [Single-port placement up to 2048 × 32](./x32.md#latch-depth-sweep)
 
 ## What changed in DFFRAM
 
@@ -204,6 +281,7 @@ for kind in dffram orram registered-orram; do
 done
 # Run in the LibreLane environment with the same directories mounted.
 sh benchmarks/orram/signoff_dual.sh "$WORDS" "$out/dffram" "$pdn" "$out/gds-checks"
+sh benchmarks/orram/timing_views.sh "$WORDS" "$out/dffram" "$out/gds-checks" "$out/timing-views"
 ```
 
 To load the exact common-router output with the siPath plugin, use the

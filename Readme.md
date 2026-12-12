@@ -68,7 +68,10 @@ blocks are as follows:
 > That stuff you see on the right of each image? It's clock gates, decoders and
 > the like. Don't worry about it.
 
-The compiler accepts the following configurations.
+The RAM compiler accepts 8–64 bits per word in eight-bit increments. At
+32 bits per word, the largest supported macro is 2048 × 32 (8 KiB). The
+largest overall is 2048 × 64 (16 KiB). The depths below apply to both 1RW
+and 1RW1R. [Compiler configuration](./models/ram/config.yml)
 
 > The released 1RW1R design has an undriven second read port at 32 words
 > and above. This branch includes the wiring fix. Both ports passed
@@ -97,6 +100,11 @@ hard macros. It can load the exact routed benchmark netlist and layout,
 check both read buses and measure storage and die area before extraction
 and signoff. [Plugin and commands](https://github.com/shalan/sipath/blob/shalan/dffram-plugin/plugins/dffram/README.md) ·
 [siPath plugin PR](https://github.com/shalan/sipath/pull/216)
+
+A full SKY130 HD run also writes per-corner Liberty timing models and SDF
+under `products/<top>/lib/` and `products/<top>/sdf/`. The benchmark
+includes downloadable Liberty models for both routed dual-port x32 macros.
+[Macro timing views](./benchmarks/orram/1rw1r.md#macro-timing-views)
 
 ## File Structure
 
