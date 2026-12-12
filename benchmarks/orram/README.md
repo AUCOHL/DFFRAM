@@ -60,17 +60,42 @@ inside every 16-word slice and its released placer leaves measurable whitespace.
 
 The historical DFFRAM figures (26,027–26,557 bits/mm²) come from a table
 whose footnote specifies **32-bit** reads. That table predates the change to
-two registered 16-word slices per 32-word bank. The release archive also
-contains 32-bit macros. Its 128 × 32 latch macro has a LEF outline of
-406.18 × 524.96 µm, or 19,209 bits/mm². Its 256 × 32 macro measures
-809.60 × 533.12 µm, or 18,980 bits/mm². Pin counts in the LEFs identify
-the width. The archive merges identically named files from multiple jobs, so
-its single `metrics.json` cannot provide per-macro signoff results.
-The downloaded release tarball had SHA-256
-`c29829af32ad665f889845dc0ff0f05377ece857f53d645a2168636b336f6e2a`.
+two registered 16-word slices per 32-word bank. The released 128 × 32 latch
+macro has a LEF outline of 406.18 × 524.96 µm, or 19,209 bits/mm².
+The 256 × 32 LEF measures 809.60 × 533.12 µm, or 18,980 bits/mm².
+The KLayout and Magic streams match both LEF outlines and data widths.
 [Historical table](https://github.com/AUCOHL/DFFRAM/blob/7f72ed4833fffdcdaeb95fccd442e4660ab28f6a/Readme.md#comparisons) ·
-[RAM32 restructure](https://github.com/AUCOHL/DFFRAM/pull/182) ·
+[RAM32 restructure](https://github.com/AUCOHL/DFFRAM/pull/182)
+
+### Prebuilt release views
+
+The GDS columns show the result of reading each stream in KLayout for
+release 2025.11.10. Numeric entries count the top cell’s input data pins.
+Both alternate streams also match the x32 LEF width and height at all
+three depths.
+
+| Master | LEF / gate Verilog | DEF | Primary GDS | KLayout GDS | Magic GDS |
+| --- | ---: | ---: | --- | ---: | ---: |
+| RAM32 | 32 / 32 | 8 | Invalid GDS record | 32 | 32 |
+| RAM128 | 32 / 32 | 32 | 32 | 32 | 32 |
+| RAM256 | 32 / 32 | 32 | 16 | 32 | 32 |
+
+The archive paths are `gds/<master>.gds`, `klayout_gds/<master>.klayout.gds`
+and `mag_gds/<master>.magic.gds`. The primary RAM256 stream measures
+434.24 × 446.08 µm. KLayout reports an invalid record at byte 612684 in
+the primary RAM32 stream. The release tarball SHA-256 is
+`c29829af32ad665f889845dc0ff0f05377ece857f53d645a2168636b336f6e2a`.
 [Release and physical views](https://github.com/AUCOHL/DFFRAM/releases/tag/2025.11.10)
+
+The release workflow combines 8-, 16- and 32-bit builds into one directory.
+Different builds use identical filenames for each depth and for the run
+metrics. A later green CI run at `6d72999` packaged a RAM256 DEF with eight
+data pins beside a 32-bit LEF, gate netlist and Liberty. The individual
+32 × 8, 32 × 16 and 32 × 32 artifacts from the `f4cc00e` run each had
+consistent widths across DEF, LEF, gate Verilog, Liberty and GDS when
+extracted into separate directories. The two published 1RW1R benchmark
+netlists come from their individual routed runs. [Merged artifact run](https://github.com/AUCOHL/DFFRAM/actions/runs/48947743585) ·
+[Per-configuration artifact run](https://github.com/AUCOHL/DFFRAM/actions/runs/48954804627) · [Release workflow](../../.github/workflows/main.yml)
 
 ## Density and closure
 

@@ -76,20 +76,25 @@ read/write port (1RW) or an additional independent read port (1RW1R).
 The largest configurations are 2048 × 32 (8 KiB) for x32 and 2048 × 64
 (16 KiB) overall. [RAM configuration](./models/ram/config.yml)
 
-| 32-bit RAM (words × bits) | Capacity | 1RW layout in release 2025.11.10 | Routed 1RW1R netlist and Liberty in this benchmark |
+| 32-bit RAM (words × bits) | Capacity | 1RW GDS with matching data pins and LEF outline (2025.11.10) | Routed 1RW1R netlist and Liberty in this benchmark |
 | --- | ---: | :---: | :---: |
 | 8 × 32 | 32 B | — | — |
-| 32 × 32 | 128 B | Yes | — |
-| 128 × 32 | 512 B | Yes | Yes |
-| 256 × 32 | 1 KiB | Yes | Yes |
+| 32 × 32 | 128 B | KLayout and Magic | — |
+| 128 × 32 | 512 B | Primary, KLayout and Magic | Yes |
+| 256 × 32 | 1 KiB | KLayout and Magic | Yes |
 | 512 × 32 | 2 KiB | — | — |
 | 1024 × 32 | 4 KiB | — | — |
 | 2048 × 32 | 8 KiB | — | — |
 
-The release archive includes GDS and LEF for the three single-port RAMs
-and a 32 × 32 register file with two read ports and one write port.
-The benchmark publishes the two banked 1RW1R gate netlists and nine
-extracted Liberty corners per size. [Release archive](https://github.com/AUCOHL/DFFRAM/releases/tag/2025.11.10) ·
+For the released 32 × 32 and 256 × 32 single-port layouts, the matching
+streams are under `klayout_gds/` and `mag_gds/`. KLayout rejects the primary
+`gds/RAM32.gds`. The primary `gds/RAM256.gds` has 16-bit data ports.
+The archive also contains a 32 × 32 register file with two read ports and
+one write port. [Release file audit](./benchmarks/orram/README.md#prebuilt-release-views) ·
+[Release archive](https://github.com/AUCOHL/DFFRAM/releases/tag/2025.11.10)
+
+The benchmark publishes two banked 1RW1R gate netlists and nine
+extracted Liberty corners per size.
 [Routed gate netlists](./benchmarks/orram/verified-netlists) · [Liberty models](./benchmarks/orram/verified-timing)
 
 > The released 1RW1R design has an undriven second read port at 32 words
