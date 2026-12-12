@@ -8,12 +8,14 @@ includes the same registered-read interface in the routed macro.
 
 ## Routed power, performance and area
 
+![Percent reductions in routed die area, typical setup-limited period and workload power for 128 × 32 and 256 × 32 DFFRAM versus registered ORRAM](./1rw1r-ppa.png)
+
 | Words × bits | Macro | Area, µm² | Bits/mm² | TT setup period, ns | Worst setup period, ns | Worst hold slack at 16.5 ns, ns | TT power, mW |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 128 × 32 | DFFRAM banked | 149,611 | 27,378 | 11.185 | 15.038 | +1.532 | 3.858 |
+| 128 × 32 | DFFRAM banked (met4) | 149,611 | 27,378 | 11.224 | 15.123 | +1.512 | 3.858 |
 | 128 × 32 | ORRAM registered | 185,265 | 22,109 | 11.875 | 19.635 | −0.612 | 4.264 |
 | 128 × 32 | ORRAM native, async | 179,735 | 22,789 | 16.092 | 23.355 | +0.335 | 3.893 |
-| 256 × 32 | DFFRAM banked | 306,244 | 26,750 | 11.736 | 16.224 | +1.858 | 7.017 |
+| 256 × 32 | DFFRAM banked (met4) | 306,244 | 26,750 | 11.790 | 16.363 | +1.884 | 7.012 |
 | 256 × 32 | ORRAM registered | 365,513 | 22,412 | 17.774 | 30.758 | −1.498 | 8.449 |
 | 256 × 32 | ORRAM native, async | 359,933 | 22,760 | 22.363 | 34.262 | −0.049 | 7.999 |
 
@@ -25,18 +27,20 @@ Each worst-case column takes its own worst value across nine PVT/RC combinations
 A negative hold slack persists independently of the setup-limited period.
 [Per-design power, area, verification and view hashes](./1rw1r-results.csv) · [All extracted timing corners](./1rw1r-timing.csv)
 
-At 128 × 32 DFFRAM uses **19.2% less die area** and **9.5% less workload power**, with a **5.8% shorter typical setup-limited period** than registered ORRAM. At 256 × 32 DFFRAM uses **16.2% less die area** and **16.9% less workload power**, with a **34.0% shorter typical setup-limited period** than registered ORRAM.
+At 128 × 32 DFFRAM uses **19.2% less die area** and **9.5% less workload power**, with a **5.5% shorter typical setup-limited period** than registered ORRAM. At 256 × 32 DFFRAM uses **16.2% less die area** and **17.0% less workload power**, with a **33.7% shorter typical setup-limited period** than registered ORRAM.
 
 The 128-word DFFRAM gate-enable path uses half a cycle. The registered ORRAM read path uses a full cycle. A single fixed-period setup slack therefore ranks them differently from the measured period sweep. [Timing path and sweep](./sta_from_spef.tcl)
+
+At 128 words registered ORRAM has a shorter setup-only period at all three fast-Liberty corners. Its hold slack at those periods ranges from −0.612 to −0.068 ns. DFFRAM has the shorter setup period in the other six corners at 128 words and in all nine at 256. DFFRAM meets setup and hold at the 16.5 ns target in all nine corners at both sizes.
 
 ## Verification
 
 | Words × bits | Macro | Routed-gate simulation | All nets routed | Router / reopened DRC | Magic DRC / KLayout XOR / LVS errors | Antenna nets / pins |
 | --- | --- | --- | --- | ---: | ---: | ---: |
-| 128 × 32 | DFFRAM banked | Directed + workload | Pass | 0 / 0 | 0 / 0 / 0 | 28 / 45 |
+| 128 × 32 | DFFRAM banked (met4) | Directed + workload | Pass | 0 / 0 | 0 / 0 / 0 | 31 / 51 |
 | 128 × 32 | ORRAM registered | Directed + workload | Pass | 0 / 0 | — | 2 / 2 |
 | 128 × 32 | ORRAM native, async | Workload | Pass | 0 / 0 | — | 3 / 3 |
-| 256 × 32 | DFFRAM banked | Directed + workload | Pass | 0 / 0 | In progress | 89 / 123 |
+| 256 × 32 | DFFRAM banked (met4) | Directed + workload | Pass | 0 / 0 | 0 / 0 / 0 | 87 / 121 |
 | 256 × 32 | ORRAM registered | Directed + workload | Pass | 0 / 0 | — | 6 / 6 |
 | 256 × 32 | ORRAM native, async | Workload | Pass | 0 / 0 | — | 10 / 14 |
 
@@ -60,7 +64,25 @@ pin counts as well as the net counts. The compressed files contain the
 exact DFFRAM routed netlists used in simulation and STA.
 [128 × 32 routed Verilog](./verified-netlists/RAM128_1RW1R.v.gz) · [256 × 32 routed Verilog](./verified-netlists/RAM256_1RW1R.v.gz)
 
-The reported DFFRAM routes allowed met1–met5. The 128-word implementation used met1–met4. The 256-word implementation used 37 µm of met5 across two segments. A separate met4-constrained route is in progress for siPath, which reserves met5 for an embedded macro’s parent. [siPath plugin and embedded routing limit](https://github.com/shalan/sipath/pull/216)
+Both DFFRAM rows use a met4 ceiling, reserving met5 for the parent. The supplementary CSV includes the earlier comparison that allowed met5. Its faster 256-word route used two met5 segments totaling 37 µm. Both metal budgets produced identical gate netlists. The siPath plugin checks the actual routed DEF before it accepts a wider-budget route as an embedded child. [siPath plugin and embedded routing limit](https://github.com/shalan/sipath/pull/216)
+
+The siPath plugin imported the exact met4 ODB, netlist and SDC from each
+comparison run and counted 4,096 and 8,192 storage cells. A separate siPath
+signoff used KLayout DRC and Netgen LVS with the standard required checks.
+The antenna and electrical results keep both macros outside full signoff.
+The dedicated PPA comparison above uses the common benchmark SDC.
+[Independent siPath signoff results](./1rw1r-sipath-checks.csv)
+
+| Words × bits | siPath KLayout DRC | Netgen LVS | Antenna | Max slew | Max capacitance | Max fanout |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| 128 × 32 | 0 | Match | 31 | 9,676 | 8,434 | 385 |
+| 256 × 32 | 0 | Match | 87 | 20,013 | 16,936 | 770 |
+
+In a separate 128-word placement trial, 23 metal jumpers reduced estimated
+global-routing antenna violations from 12 to 3. Adding protection diodes with
+the native router reached 98.7% utilization and left overlapping cells.
+Reserving diode sites near the long control nets is the next placement change
+to test. The tables use the legal, fully routed macros.
 
 ## What changed in DFFRAM
 
@@ -79,8 +101,8 @@ puts a control row between words 3 and 4 of every eight-word slice.
 At 128 words, extracted STA identified the high-address decoder feeding
 the word-clock gate as the limiting path. Stronger bank-select gates
 and address buffers changed the typical setup-limited period from
-12.255 to 11.185 ns at the same footprint. The earlier banked results
-are included in the CSV for comparison.
+12.255 to 11.185 ns with met5 available and the same die footprint.
+Reserving met5 for the parent gave 11.224 ns. The CSV includes all three routes.
 
 | Words × bits | Hierarchical die, µm | Compact byte-local die, µm | Global overflow, hierarchical / compact / banked |
 | --- | --- | --- | ---: |
@@ -95,8 +117,15 @@ baseline, replace `--banked-dual-read` with `--word-rows byte
 
 ## ORRAM reference
 
-ORRAM is open source in OpenROAD. The paper emphasizes full-macro bit
-density, uses 64-bit words for its own capacity sweep, and gives no timing
+ORRAM is open source in OpenROAD. Its custom placer lays out storage in
+regular rows, interleaves words by bit when column muxing is enabled,
+and uses tristate read buses and a shared input latch stage. The paper
+attributes its density advantage to placement regularity. The released
+DFFRAM flow also calls its custom placer. Our placement experiments found
+unused row space beside the control cells and congestion on the read buses.
+[Released flow and placement measurements](./README.md#what-the-paper-compared)
+
+The paper uses 64-bit words for its capacity sweep and gives no timing
 or power values for these x32 dual-port cases. We generated both depths
 from the native source with one read/write port, one dedicated read port,
 eight-bit masking, latch storage and column mux 1.
@@ -127,7 +156,10 @@ The SKY130A open_pdks revision is `8afc8346a57fe1ab7934ba5a6056ea8b43078e71`.
 Each RC model was combined with TT (25 °C, 1.80 V), SS (100 °C, 1.60 V)
 and FF (−40 °C, 1.95 V). STA used a 0.25 ns uncertainty, 0.15 ns input
 clock transition, fixed 3.3 ns input/output delays, an inv-2 input driver
-and a 33.4 fF output load. Power uses typical PVT and nominal RC.
+and a 33.4 fF output load. Power uses typical PVT and nominal RC. The SPEF reports show complete
+annotation on loaded drivers. The unannotated DFFRAM pins are unused high
+outputs on tie cells, 32 at 128 words and 64 at 256. Both ORRAM references
+have zero unannotated drivers.
 [Common SDC](./dual_port.sdc) · [Clock sweep](./setup_period.tcl)
 
 Power uses a zero-delay functional VCD with both ports active. A resolved
@@ -136,7 +168,7 @@ each observed transition to its enabled output driver and preserves bus
 activity on receivers. The script records both the raw OpenSTA result and the
 per-driver estimate. The table uses the latter. Switching glitches from
 back-annotated delays and silicon measurements are outside this estimate.
-[Power measurement](./measure_dual.sh) · [Per-driver accounting](./tristate_activity.py)
+[Power measurement](./measure_dual.sh) · [Per-driver accounting](./tristate_activity.py) · [OpenSTA switching power](https://github.com/The-OpenROAD-Project/OpenSTA/blob/master/power/Power.cc)
 
 Set `PDK_ROOT` to the directory containing `sky130A`. Use LibreLane
 2.4.2 for the DFFRAM placement. Use the pinned OpenROAD above for routing,
@@ -158,8 +190,8 @@ done
     -c RT_MAX_LAYER=met5 -c GRT_ADJUSTMENT=0 "${WORDS}x32"
 pdn="$repo/build/sky130A-sky130_fd_sc_hd-latch/$top/runs/compare/10-openroad-generatepdn"
 mkdir -p "$out/dffram" "$out/orram" "$out/registered-orram"
-(cd "$out/dffram" && PLACED_DEF="$pdn/$top.def" SDC="$pdn/$top.sdc" \
-    openroad -threads 5 -no_init -exit "$repo/benchmarks/orram/route_from_def.tcl")
+(cd "$out/dffram" && ROUTE_MAX_LAYER=met4 PLACED_DEF="$pdn/$top.def" SDC="$pdn/$top.sdc" \
+    openroad -threads 6 -no_init -exit "$repo/benchmarks/orram/route_from_def.tcl")
 (cd "$out/orram" && BITS=32 USE_LATCH=1 COLUMN_MUX=1 READ_PORTS=1 \
     ORRAM_STORAGE=sky130_fd_sc_hd__dlxtp_1 ROUTED_LEF=ram.lef ROUTED_PREFIX=ram \
     openroad -threads 3 -no_init -exit "$repo/benchmarks/orram/outline.tcl")
@@ -173,6 +205,19 @@ done
 # Run in the LibreLane environment with the same directories mounted.
 sh benchmarks/orram/signoff_dual.sh "$WORDS" "$out/dffram" "$pdn" "$out/gds-checks"
 ```
+
+To load the exact common-router output with the siPath plugin, use the
+producer run directory as its first argument.
+
+```sh
+sipath-dffram import "$(dirname "$pdn")" --routed-dir "$out/dffram" > "$out/child.yaml"
+sipath run "$out/child.yaml" "$out/sipath-child"
+```
+
+For the independent Netgen signoff in the verification table, select
+`lvs_netgen` in the child’s signoff step. The plugin documentation gives
+the exact check and requirement lists used.
+[siPath child signoff configuration](https://github.com/shalan/sipath/blob/shalan/dffram-plugin/plugins/dffram/README.md#dual-port-signoff)
 
 Set `WORDS=256` to reproduce the 1 KiB macro. To run the directed gate
 test directly on a published netlist, unpack it and pass its absolute

@@ -1,6 +1,14 @@
 # DFFRAM and ORRAM on SKY130
 
-For **32-bit words**, the byte-local placer with compact read drivers
+For **1RW1R with 32-bit words**, the embedded 128 × 32 and 256 × 32 DFFRAMs
+completed detailed routing through met4 with zero violations. Both routed
+netlists passed the dual-read tests. At 1 KiB the DFFRAM used 16.2% less die
+area and 17.0% less estimated workload power than registered ORRAM, with a
+33.7% shorter typical setup-limited period. Independent siPath KLayout DRC
+and Netgen LVS passed on both sizes. Antenna and electrical violations remain.
+[Dual-port PPA, verification and netlists](./1rw1r.md)
+
+For **1RW with 32-bit words**, the byte-local placer with compact read drivers
 and registered bank select reached **31,636 routed bits/mm² at 128 × 32**
 and **31,841 at 256 × 32 (1 KiB)**. The best native ORRAM routed LEFs
 measure 31,399 and 31,674 respectively. All four DFFRAM byte-local runs at

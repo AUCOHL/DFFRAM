@@ -92,9 +92,10 @@ The compiler accepts the following configurations.
 The [LibreLane flow](./librelane_plugin_dffram/flows.py) defines the placement,
 routing, extraction and layout verification steps.
 
-The optional siPath plugin builds and imports single-port SKY130 HD RAMs as
-hard-macro children. It measures the physical storage and die outline before
-running siPath's verification flow. [Plugin and commands](https://github.com/shalan/sipath/blob/shalan/dffram-plugin/plugins/dffram/README.md) ·
+The optional siPath plugin builds and imports SKY130 HD 1RW and 1RW1R
+hard macros. It can load the exact routed benchmark netlist and layout,
+check both read buses and measure storage and die area before extraction
+and signoff. [Plugin and commands](https://github.com/shalan/sipath/blob/shalan/dffram-plugin/plugins/dffram/README.md) ·
 [siPath plugin PR](https://github.com/shalan/sipath/pull/216)
 
 ## File Structure
@@ -125,9 +126,10 @@ checks and separately reproduces the paper's 64-bit configurations.
 The banked 1RW1R macros reach 27,378 routed bits/mm² at 128 × 32
 and 26,750 at 256 × 32. Both routed netlists passed the dual-port
 regression and 512 checked workload cycles with zero detailed-router violations.
-At 1 KiB, typical workload power is 7.017 mW versus 8.449 mW for the
-registered ORRAM. Their typical setup-limited periods are 11.736 ns and
-17.774 ns, respectively. The benchmark includes all nine corners and antenna counts.
+At 1 KiB, typical workload power is 7.012 mW versus 8.449 mW for the
+registered ORRAM. Their typical setup-limited periods are 11.790 ns and
+17.774 ns, respectively. Both embedded layouts passed Magic and KLayout DRC
+and matched in Netgen LVS. Antenna and electrical violations keep signoff open.
 [Dual-port benchmarks, verification and netlists](./benchmarks/orram/1rw1r.md)
 
 The following historical comparison uses 32-bit words.

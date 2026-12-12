@@ -1,0 +1,4 @@
+words,bits,drc_errors,density_markers,netgen_lvs_match,antenna_violations,max_slew_violations,max_capacitance_violations,max_fanout_violations,signoff_pass,failures
+32,32,0,0,True,6,2332,2067,96,False,"antenna: 6 violations | drv: slew 2332, cap 2067, fanout 96 on standard cells"
+128,32,0,0,True,31,9676,8434,385,False,"antenna: 31 violations | drv: slew 9676, cap 8434, fanout 385 on standard cells"
+256,32,0,0,True,87,20013,16936,770,False,"antenna: 87 violations | drv: slew 20013, cap 16936, fanout 770 on standard cells"
