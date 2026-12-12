@@ -117,7 +117,7 @@ routing, extraction and layout verification steps.
 The optional siPath plugin builds and imports SKY130 HD 1RW and 1RW1R
 hard macros. It can load the exact routed benchmark netlist and layout,
 check both read buses and measure storage and die area before extraction
-and signoff. [Plugin and commands](https://github.com/shalan/sipath/blob/shalan/dffram-plugin/plugins/dffram/README.md) ·
+and signoff. [Plugin and commands](https://github.com/shalan/sipath/blob/main/plugins/dffram/README.md) ·
 [siPath plugin PR](https://github.com/shalan/sipath/pull/216)
 
 A full SKY130 HD run also writes per-corner Liberty timing models and SDF
@@ -150,7 +150,7 @@ select reaches 31,636 routed bits/mm² at 128 × 32 and 31,841 at
 checks and separately reproduces the paper's 64-bit configurations.
 [32-bit comparison](./benchmarks/orram/x32.md) · [Paper-size comparison](./benchmarks/orram/README.md)
 
-The banked 1RW1R macros reach 27,378 routed bits/mm² at 128 × 32
+The original banked 1RW1R macros reach 27,378 routed bits/mm² at 128 × 32
 and 26,750 at 256 × 32. Both routed netlists passed the dual-port
 regression and 512 checked workload cycles with zero detailed-router violations.
 At 1 KiB, typical workload power is 7.012 mW versus 8.449 mW for the
@@ -158,6 +158,13 @@ registered ORRAM. Their typical setup-limited periods are 11.790 ns and
 17.774 ns, respectively. Both embedded layouts passed Magic and KLayout DRC
 and matched in Netgen LVS. Antenna and electrical violations keep signoff open.
 [Dual-port benchmarks, verification and netlists](./benchmarks/orram/1rw1r.md)
+
+Receiver-directed diode placement and short metal jumps cleared all SKY130 HD
+antenna violations at both sizes. The worst measured ratios relative to the
+applicable limit were 0.993325× at 128 × 32 and 0.963× at 256 × 32.
+The repaired 1 KiB layout occupies 311,686 µm² and measured 11.519 ns and
+6.829 mW at the typical corner. Both routed gate netlists passed the directed
+and workload tests. [Routed layouts, PPA, verification and repair commands](./benchmarks/orram/receiver-diodes.md)
 
 In SKY130 HD gate simulation at both depths, native ORRAM's automatic
 latch selection at column mux 1 failed to retain data at an independent

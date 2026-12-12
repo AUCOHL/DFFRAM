@@ -6,6 +6,10 @@ word sampled on the rising edge. Each port has an independent enable
 and port 0 has four byte write enables. The primary ORRAM comparison
 includes the same registered-read interface in the routed macro.
 
+The receiver-directed diode experiments cleared all foundry antenna flags on both
+sizes. Their worst ratios were 0.993325× at 512 bytes and 0.963× at 1 KiB.
+The tables below retain the original routed baselines. [Repaired layouts, PPA and verification](./receiver-diodes.md)
+
 ## Routed power, performance and area
 
 ![Percent reductions in routed die area, typical setup-limited period and workload power for 128 × 32 and 256 × 32 DFFRAM versus registered ORRAM](./1rw1r-ppa.png)
@@ -182,6 +186,8 @@ separate checkout and run the met4 measurement commands below. OpenROAD’s
 well. `report_wire_length -net {*} -detailed_route -file wires.rpt` records
 the per-net lengths from the reopened database.
 [Experimental placement patch](./diode-pairs.patch) · [Benchmark revision](https://github.com/shalan/DFFRAM/commit/6d72999f9e4e30103c904459d382ad91a6c5051d)
+
+The follow-up measures receiver placement at additional bank-control pins and compares the remaining violations against the native and registered ORRAM routes. [Receiver-diode results and examples](./receiver-diodes.md)
 
 ## Macro timing views
 
