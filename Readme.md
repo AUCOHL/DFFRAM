@@ -74,7 +74,7 @@ The compiler accepts the following configurations.
 > and above. This branch includes the wiring fix. Both ports passed
 > functional simulation on the 128 × 32 and 256 × 32 SKY130 HD RTL and
 > synthesized gate netlists. [Release issue](https://github.com/AUCOHL/DFFRAM/issues/198) ·
-> [Verification results](./benchmarks/orram/x32.md#two-simultaneous-reads-with-1rw1r)
+> [Dual-port routing, benchmarks and verification](./benchmarks/orram/1rw1r.md)
 
 
 * RAM
@@ -114,12 +114,15 @@ running siPath's verification flow. [Plugin and commands](https://github.com/sha
 
 # Comparisons
 
-On SKY130 HD the experimental byte-local placer with registered bank
+On single-port SKY130 HD macros the experimental byte-local placer with registered bank
 select reaches 31,636 routed bits/mm² at 128 × 32 and 31,841 at
 256 × 32 (1 KiB). Native ORRAM's best routed densities are 31,399 and
 31,674 respectively. The comparison records routing, timing and physical
 checks and separately reproduces the paper's 64-bit configurations.
 [32-bit comparison](./benchmarks/orram/x32.md) · [Paper-size comparison](./benchmarks/orram/README.md)
+
+The [1RW1R comparison](./benchmarks/orram/1rw1r.md) tracks the 512-byte
+and 1 KiB dual-port layouts, functional checks, and ORRAM reference configuration.
 
 The following historical comparison uses 32-bit words.
 

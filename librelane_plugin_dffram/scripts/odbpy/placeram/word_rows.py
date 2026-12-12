@@ -9,7 +9,7 @@ from .placeable import DataError, Placeable
 def byte_lane(instance, byte_count):
     name = instance.getName().replace("\\", "")
     byte = re.search(
-        r"\b(?:OUTREG_BYTE|BYTE|M|WEBUF|FBUFENBUF0|TIE0|Do_CLKBUF)\[(\d+)\]", name
+        r"\b(?:OUTREG_BYTE|BYTE|M|WEBUF|FBUFENBUF[01]|TIE[01]|Do_CLKBUF)\[(\d+)\]", name
     )
     if byte:
         index = int(byte[1])

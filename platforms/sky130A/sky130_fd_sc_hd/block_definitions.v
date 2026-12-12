@@ -255,8 +255,13 @@ module BYTE_1RW1R #(  parameter   USE_LATCH=1)(
             else 
                 sky130_fd_sc_hd__dlxtp_1 STORAGE (.Q(Q_WIRE[i]), .D(Di0[i]), .GATE(GCLK) );
 
+`ifdef DFFRAM_COMPACT_READ
+            sky130_fd_sc_hd__einvn_0 OBUF0 ( .A(Q_WIRE[i]), .Z(Do0[i]), .TE_B(SEL0_B) );
+            sky130_fd_sc_hd__einvn_0 OBUF1 ( .A(Q_WIRE[i]), .Z(Do1[i]), .TE_B(SEL1_B) );
+`else
             sky130_fd_sc_hd__ebufn_2 OBUF0 ( .A(Q_WIRE[i]), .Z(Do0[i]), .TE_B(SEL0_B) );
             sky130_fd_sc_hd__ebufn_2 OBUF1 ( .A(Q_WIRE[i]), .Z(Do1[i]), .TE_B(SEL1_B) );
+`endif
         end
     endgenerate 
   

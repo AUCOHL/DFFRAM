@@ -14,3 +14,8 @@ check_setup -unconstrained_endpoints -loops
 report_checks -path_delay max -group_path_count 1
 report_checks -path_delay min -group_path_count 1
 puts [format "SLACK setup_ns=%.6f hold_ns=%.6f" [sta::worst_slack -max] [sta::worst_slack -min]]
+if {[info exists ::env(ACTIVITY_VCD)]} {
+    read_vcd -scope dual_port_activity/dut $::env(ACTIVITY_VCD)
+    report_activity_annotation
+    report_power -digits 6
+}

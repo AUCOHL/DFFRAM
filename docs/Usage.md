@@ -42,7 +42,7 @@ For example:
 
 
 ## Options
-For a single-port RAM, `--word-rows byte` puts one logical word on each
+For a 1RW or 1RW1R RAM, `--word-rows byte` puts one logical word on each
 standard-cell row, keeps shared controls within their bank and places
 byte-specific controls beside the corresponding data. The word decoders
 sit near the word clock and select buffers at the right of the row. The
@@ -66,7 +66,7 @@ placer's `--pack-control-columns` and `--balance-mux-rows` options.
 Use `--pack-control-columns` to place right-side RAM control cells across the
 rows occupied by each bank. Use `--compact-read-drivers` to invert the write
 data at each RAM32 bank and restore its polarity in smaller per-bit read
-drivers. The read-driver option applies to single-port SKY130 HD RAMs with
+drivers. The read-driver option applies to 1RW and 1RW1R SKY130 HD RAMs with
 at least 32 words. With `--balance-mux-rows`, the placer distributes each
 output mux and its input diodes across their two rows and aligns each byte.
 These three experimental options can be measured independently.

@@ -311,7 +311,11 @@ module RAM32_1RW1R #( parameter     USE_LATCH=1,
 
     wire [(WSIZE*8-1):0]    Di0_buf;
 
+`ifdef DFFRAM_COMPACT_READ
+    DFFRAM_DATA_INV DIBUF[(WSIZE*8-1):0] (.X(Di0_buf), .A(Di0));
+`else
     CLKBUF_16  DIBUF[(WSIZE*8-1):0] (.X(Di0_buf), .A(Di0));
+`endif
     
     CLKBUF_2   WEBUF[(WSIZE-1):0]   (.X(WE0_buf), .A(WE0));
 

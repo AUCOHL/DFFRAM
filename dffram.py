@@ -66,7 +66,7 @@ from librelane.flows import cloup_flow_opts, Flow
 @cloup.option(
     "--compact-read-drivers",
     is_flag=True,
-    help="Use inverting read drivers in single-port SKY130 HD RAM banks (experimental).",
+    help="Share write-data inversion across each bank's SKY130 HD read drivers (experimental).",
 )
 @cloup_flow_opts(accept_config_files=False)
 @cloup.argument("size", default="32x32", nargs=1)
@@ -127,8 +127,8 @@ def main(
     word_width = int(m[2])
     word_width_bytes = word_width // 8
 
-    if word_rows and (building_blocks != "ram" or variant is not None):
-        err("--word-rows requires a single-port RAM.")
+    if word_rows and (building_blocks != "ram" or variant not in (None, "1RW1R")):
+        err("--word-rows requires a 1RW or 1RW1R RAM.")
         exit(os.EX_USAGE)
     if word_rows and (pack_control_columns or balance_mux_rows):
         err(
@@ -140,11 +140,11 @@ def main(
         pdk not in ("sky130A", "sky130B")
         or scl != "sky130_fd_sc_hd"
         or building_blocks != "ram"
-        or variant is not None
+        or variant not in (None, "1RW1R")
         or words < 32
     ):
         err(
-            "--compact-read-drivers requires a single-port SKY130 HD RAM of at least 32 words."
+            "--compact-read-drivers requires a 1RW or 1RW1R SKY130 HD RAM of at least 32 words."
         )
         exit(os.EX_USAGE)
 
