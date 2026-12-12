@@ -166,7 +166,7 @@ class Row(object):
             # print(f"{from_index}->{to_index}::{row_idx}: {fills}")
             for fill in fills:
                 fill_cell = Row.create_fill(
-                    "fill_%i_%i" % (row_idx, r.fill_counter),
+                    "fill_%i_%i" % (r.ordinal, r.fill_counter),
                     fill,
                 )
                 r.place(fill_cell, ignore_tap=True)

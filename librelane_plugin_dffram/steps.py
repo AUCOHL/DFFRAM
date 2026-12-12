@@ -33,6 +33,24 @@ class PlaceRAM(OdbpyStep):
             "The set of building blocks being used.",
             default="ram",
         ),
+        Variable(
+            "PACK_CONTROL_COLUMNS",
+            bool,
+            "Distribute right-side RAM control cells across occupied rows.",
+            default=False,
+        ),
+        Variable(
+            "BALANCE_MUX_ROWS",
+            bool,
+            "Distribute output muxes and their input diodes across two rows.",
+            default=False,
+        ),
+        Variable(
+            "WORD_ROW_LAYOUT",
+            str,
+            "Select hierarchical, edge, byte, paired or bit-column RAM placement.",
+            default="hierarchical",
+        ),
     ]
 
     def get_script_path(self):
@@ -46,6 +64,12 @@ class PlaceRAM(OdbpyStep):
             self.config["RAM_SIZE"],
         ]
         raw.insert(raw.index("placeram"), "-m")
+        if self.config["PACK_CONTROL_COLUMNS"]:
+            raw.append("--pack-control-columns")
+        if self.config["BALANCE_MUX_ROWS"]:
+            raw.append("--balance-mux-rows")
+        if self.config["WORD_ROW_LAYOUT"] != "hierarchical":
+            raw.extend(["--word-rows", self.config["WORD_ROW_LAYOUT"]])
         return raw
 
     def run(self, state_in, **kwargs):

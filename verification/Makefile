@@ -1,8 +1,28 @@
-PATTERN = tb_RAM32x32
+PATTERN ?= tb_RAM32x32
 
 PDK_ROOT ?= ../pdks
 PDK ?= sky130A
 SCL ?= sky130_fd_sc_hd
+BYTE_WRITE_WORDS ?= 32
+BYTE_WRITE_CIRCUITS = $(if $(filter 8,$(BYTE_WRITE_WORDS)),standard,standard inverting)
+WORDS ?= 128
+USE_LATCH ?= 1
+MASK_PASSES ?= 16
+VARIANT ?= DEFAULT
+BANKED_DUAL_READ ?= 0
+GATE_NETLIST ?= $(ROUTED_NETLIST)
+CELL_MODELS = $(PDK_ROOT)/$(PDK)/libs.ref/$(SCL)/verilog
+ifeq ($(VARIANT),1RW1R)
+X32_TOP = RAM$(WORDS)_1RW1R
+X32_BENCHES = dual_port_reads
+ifeq ($(BANKED_DUAL_READ),1)
+X32_RTL_FLAGS = -DDFFRAM_COMPACT_READ -DDFFRAM_BANKED_DUAL_READ
+endif
+else ifeq ($(VARIANT),DEFAULT)
+X32_TOP = RAM$(WORDS)
+X32_BENCHES = read_bank_select byte_writes
+X32_RTL_FLAGS = -DDFFRAM_COMPACT_READ
+endif
 export PDK_ROOT
 
 INCLUDE_PATHS=../platforms/${PDK}/${SCL}
@@ -11,14 +31,53 @@ DEFINITIONS_FILE=../platforms/${PDK}/${SCL}/block_definitions.v
 IVL_FLAGS= -DFUNCTIONAL $(addprefix -I ,$(INCLUDE_PATHS))
 
 .SUFFIXES:
+.DELETE_ON_ERROR:
 .PRECIOUS: %.v %.vvp
 all:  ${PATTERN:=.vcd}
 
 %.vcd: %.vvp
 	vvp $<
 
-%.vvp: %.v
-	iverilog -o $@ $(IVL_FLAGS) $(DEFINITIONS_FILE) $< 
+%.vvp: %.v $(DEFINITIONS_FILE) ../models/ram/model.v
+	iverilog -s $* -o $@ $(IVL_FLAGS) $(DEFINITIONS_FILE) $<
+
+.PHONY: byte-writes
+byte-writes:
+	@mkdir -p build/tests
+	@set -e; for storage in 0 1; do \
+	    for circuit in $(BYTE_WRITE_CIRCUITS); do \
+	        defines=""; if [ "$$circuit" = inverting ]; then defines=-DDFFRAM_COMPACT_READ; fi; \
+	        compiled="build/tests/byte-writes-$(BYTE_WRITE_WORDS)-$$storage-$$circuit.vvp"; \
+	        iverilog -g2005 $(IVL_FLAGS) $$defines -s byte_writes \
+	            -DDFFRAM_TEST_RAM=RAM$(BYTE_WRITE_WORDS) -Pbyte_writes.WORDS=$(BYTE_WRITE_WORDS) \
+	            -Pbyte_writes.USE_LATCH=$$storage -o "$$compiled" \
+	            tests/byte_writes.v $(DEFINITIONS_FILE) ../models/ram/model.v; \
+	        vvp "$$compiled"; \
+	    done; \
+	done
+
+.PHONY: rtl-x32 gate-level
+rtl-x32: DUT_FLAGS = $(X32_RTL_FLAGS)
+rtl-x32: DUT_SOURCES = "$(DEFINITIONS_FILE)" ../models/ram/model.v
+gate-level: DUT_FLAGS = -DDFFRAM_GATE_LEVEL
+gate-level: DUT_SOURCES = "$(GATE_NETLIST)"
+rtl-x32 gate-level:
+	@set -eu; \
+	if [ -z "$(X32_TOP)" ]; then echo "Use VARIANT=DEFAULT or VARIANT=1RW1R." >&2; exit 2; fi; \
+	if [ "$@" = gate-level ] && [ ! -f "$(GATE_NETLIST)" ]; then \
+	    echo "Set GATE_NETLIST to the $(X32_TOP) gate-level Verilog netlist." >&2; exit 2; \
+	fi; \
+	image=$$(mktemp "$${TMPDIR:-/tmp}/dffram-x32.XXXXXX"); \
+	trap 'rm -f "$$image"' EXIT; \
+	for bench in $(X32_BENCHES); do \
+	    mask_param=""; \
+	    if [ "$$bench" = byte_writes ]; then mask_param="-Pbyte_writes.MASK_PASSES=$(MASK_PASSES)"; fi; \
+	    iverilog -g2005 -DFUNCTIONAL $(DUT_FLAGS) -I "$(CELL_MODELS)" -s "$$bench" \
+	        -DDFFRAM_TEST_RAM=$(X32_TOP) "-P$$bench.WORDS=$(WORDS)" \
+	        "-P$$bench.USE_LATCH=$(USE_LATCH)" $$mask_param -o "$$image" \
+	        "$(CELL_MODELS)/primitives.v" "tests/$$bench.v" $(DUT_SOURCES); \
+	    vvp "$$image"; \
+	done
 
 # $$ = delayed evaluation
 lint: ${PATTERN}.v
@@ -34,6 +93,9 @@ lint: ${PATTERN}.v
 help:
 	@echo  'Usage: make [PATTERN=tb_RAM<WORDNUM>x32] '
 	@echo  'WORDNUM is 8, 32, 128, 256, 512, 1024, 2048. (Default: 32)'
+	@echo  'rtl-x32         - Check SKY130 x32 RTL with WORDS, USE_LATCH and PDK_ROOT'
+	@echo  'gate-level      - Simulate SKY130 x32 gates with WORDS, GATE_NETLIST and PDK_ROOT'
+	@echo  '                  Set VARIANT=1RW1R to check simultaneous reads on the dual-port macro'
 	@echo  'clean           - Remove generated files'
 	@echo  ''
 

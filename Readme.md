@@ -35,10 +35,10 @@ following a standard ASIC (Application Specific Integrated Circuit)
 implementation approach. Different views (HDL netlist, HDL functional models,
 LEF, GDS, Timing, …) are all generated for a given size configuration.
 
-The layout targets highly compact designs (85%+) as the cells are placed on the
-floor plan using a custom placer. Moreover, the custom placer ensures that the
-routing will be relatively simple. Currently, the compiler uses OpenROAD routers
-to route the macros with great success.
+The custom placer arranges storage and control cells according to the RAM
+hierarchy. OpenROAD performs global and detailed routing. Utilization and
+routing congestion depend on the macro shape and placement settings.
+[SKY130 density and routing measurements](./benchmarks/orram/README.md)
 
 The Compiler relies on basic building blocks to construct the layout of
 different RAM/RF/Cache configurations. Check
@@ -68,26 +68,62 @@ blocks are as follows:
 > That stuff you see on the right of each image? It's clock gates, decoders and
 > the like. Don't worry about it.
 
-Currently, the can compiler generate the layout of the following configurations:
+## Available macro sizes
 
-> We currently do not recommend the use of 1RW1R. See this discussion for more
-> info:
->
-> https://github.com/AUCOHL/DFFRAM/issues/198
+The RAM compiler accepts the seven depths below with 8, 16, 24, 32, 40,
+48, 56 or 64 bits per word. Each supports byte writes and either one
+read/write port (1RW) or an additional independent read port (1RW1R).
+The largest configurations are 2048 × 32 (8 KiB) for x32 and 2048 × 64
+(16 KiB) overall. [RAM configuration](./models/ram/config.yml)
 
+| 32-bit RAM (words × bits) | Capacity | 1RW GDS with matching data pins and LEF outline (2025.11.10) | Routed 1RW1R netlist and Liberty in this benchmark |
+| --- | ---: | :---: | :---: |
+| 8 × 32 | 32 B | — | — |
+| 32 × 32 | 128 B | KLayout and Magic | — |
+| 128 × 32 | 512 B | Primary, KLayout and Magic | Yes |
+| 256 × 32 | 1 KiB | KLayout and Magic | Yes |
+| 512 × 32 | 2 KiB | — | — |
+| 1024 × 32 | 4 KiB | — | — |
+| 2048 × 32 | 8 KiB | — | — |
 
-* RAM
-  * 32 words with byte write enable (1RW and 1RW1R).
-  * 128 words with byte write enable (1RW and 1RW1R).
-  * 256 words with byte write enable (1RW and 1RW1R).
-  * 512 words with byte write enable (1RW and 1RW1R).
-  * 1024 words with byte write enable (1RW and 1RW1R).
-  * 2048 words with byte write enable (1RW and 1RW1R).
-* Register File
-  * 32 x 32-bit words (2R1W)
+For the released 32 × 32 and 256 × 32 single-port layouts, the matching
+streams are under `klayout_gds/` and `mag_gds/`. KLayout rejects the primary
+`gds/RAM32.gds`. The primary `gds/RAM256.gds` has 16-bit data ports.
+The archive also contains a 32 × 32 register file with two read ports and
+one write port. [Release file audit](./benchmarks/orram/README.md#prebuilt-release-views) ·
+[Release archive](https://github.com/AUCOHL/DFFRAM/releases/tag/2025.11.10)
 
-The [`OpenLane/`](./OpenLane) folder will contain good known OpenLane
-configurations to build DFFRAM different macros.
+New CI packages keep the full views and a `SHA256SUMS` file for each
+hardened configuration under `artifacts/merged-artifacts/<words>x<bits>_<variant>/`.
+For example, the 1 KiB single-port LEF is
+`artifacts/merged-artifacts/256x32_DEFAULT/lef/RAM256.lef`. The main-branch
+release uses the archive that passed hardening, RTL verification and the
+packaged-view checks. [Release workflow](./.github/workflows/main.yml)
+
+The benchmark publishes two banked 1RW1R gate netlists and nine
+extracted Liberty corners per size.
+[Routed gate netlists](./benchmarks/orram/verified-netlists) · [Liberty models](./benchmarks/orram/verified-timing)
+
+> The released 1RW1R design has an undriven second read port at 32 words
+> and above. This branch includes the wiring fix. Both ports passed
+> functional simulation on the 128 × 32 and 256 × 32 SKY130 HD RTL and
+> synthesized gate netlists. Both banked routed latch netlists passed the
+> directed and workload tests with zero detailed-router violations. [Release issue](https://github.com/AUCOHL/DFFRAM/issues/198) ·
+> [Dual-port routing, benchmarks and verification](./benchmarks/orram/1rw1r.md)
+
+The [LibreLane flow](./librelane_plugin_dffram/flows.py) defines the placement,
+routing, extraction and layout verification steps.
+
+The optional siPath plugin builds and imports SKY130 HD 1RW and 1RW1R
+hard macros. It can load the exact routed benchmark netlist and layout,
+check both read buses and measure storage and die area before extraction
+and signoff. [Plugin and commands](https://github.com/shalan/sipath/blob/shalan/dffram-plugin/plugins/dffram/README.md) ·
+[siPath plugin PR](https://github.com/shalan/sipath/pull/216)
+
+A full SKY130 HD run also writes per-corner Liberty timing models and SDF
+under `products/<top>/lib/` and `products/<top>/sdf/`. The benchmark
+includes downloadable Liberty models for both routed dual-port x32 macros.
+[Macro timing views](./benchmarks/orram/1rw1r.md#macro-timing-views)
 
 ## File Structure
 
@@ -100,14 +136,37 @@ configurations to build DFFRAM different macros.
     * `<scl-name>/`
       * `_building_blocks/` contains a hierarchy of building blocks supported by
         the compiler.
-* `placeram/` is the custom placer Python module.
+* [`placeram`](./librelane_plugin_dffram/scripts/odbpy/placeram/) is the custom
+  placer Python module used by the flow.
 * `scripts/` has assisting scripts used by the flow.
 * `dffram.py` is the compilation flow going from building blocks to LVS.
 
 # Comparisons
 
-The following table compares the areas and bit densities of RAM macros generated
-using different means.
+On single-port SKY130 HD macros the experimental byte-local placer with registered bank
+select reaches 31,636 routed bits/mm² at 128 × 32 and 31,841 at
+256 × 32 (1 KiB). Native ORRAM's best routed densities are 31,399 and
+31,674 respectively. The comparison records routing, timing and physical
+checks and separately reproduces the paper's 64-bit configurations.
+[32-bit comparison](./benchmarks/orram/x32.md) · [Paper-size comparison](./benchmarks/orram/README.md)
+
+The banked 1RW1R macros reach 27,378 routed bits/mm² at 128 × 32
+and 26,750 at 256 × 32. Both routed netlists passed the dual-port
+regression and 512 checked workload cycles with zero detailed-router violations.
+At 1 KiB, typical workload power is 7.012 mW versus 8.449 mW for the
+registered ORRAM. Their typical setup-limited periods are 11.790 ns and
+17.774 ns, respectively. Both embedded layouts passed Magic and KLayout DRC
+and matched in Netgen LVS. Antenna and electrical violations keep signoff open.
+[Dual-port benchmarks, verification and netlists](./benchmarks/orram/1rw1r.md)
+
+In SKY130 HD gate simulation at both depths, native ORRAM's automatic
+latch selection at column mux 1 failed to retain data at an independent
+read address. With a positive-transparent storage latch, mux 2 and mux 4
+returned unknown read bits. Mux 1 passed with this latch. The routed PPA
+table uses the passing mux-1 native and registered ORRAM configurations.
+[ORRAM gate-level results and reproducer](./benchmarks/orram/1rw1r.md#orram-gate-level-verification)
+
+The following historical comparison uses 32-bit words.
 
 <table>
   <tr>

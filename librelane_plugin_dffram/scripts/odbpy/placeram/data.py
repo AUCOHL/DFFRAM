@@ -73,15 +73,20 @@ class Byte(Placeable):
         for bit in self.bits:
             bit.place(row_list, start_row)
 
-        r.place(self.clockgate)
-        r.place(self.cgand)
-        r.place(self.clkdiode)
-        for selinv in self.selinvs:
-            r.place(selinv)
-        if self.clkinv is not None:
-            r.place(self.clkinv)
+        self.place_controls(r)
 
         return start_row
+
+    def place_controls(self, row: Row):
+        for cell in [
+            self.clockgate,
+            self.cgand,
+            self.clkdiode,
+            *self.selinvs,
+            self.clkinv,
+        ]:
+            if cell is not None:
+                row.place(cell)
 
 
 class Word(Placeable):
@@ -104,17 +109,23 @@ class Word(Placeable):
         self.dicts_to_lists()
         self.bytes = d2a({k: Byte(v) for k, v in raw_bytes.items()})
 
-    def place(self, row_list: List[Row], start_row: int = 0):
+    def place(self, row_list: List[Row], start_row: int = 0, byte_controls=None):
         r = row_list[start_row]
 
-        for byte in self.bytes:
+        for index, byte in enumerate(self.bytes):
             byte.place(row_list, start_row)
+            if byte_controls is not None:
+                for cell in byte_controls[index]:
+                    r.place(cell)
 
-        r.place(self.clkbuf)
-        for selbuf in self.selbufs:
-            r.place(selbuf)
+        self.place_controls(r)
 
         return start_row + 1
+
+    def place_controls(self, row: Row):
+        row.place(self.clkbuf)
+        for cell in self.selbufs:
+            row.place(cell)
 
     def word_count(self):
         return 1
@@ -265,6 +276,9 @@ class LRPlaceable(Placeable):
     This is to make the design more routable.
     """
 
+    def __init__(self, pack_control_columns: bool):
+        self.pack_control_columns = pack_control_columns
+
     def lrplace(
         self,
         row_list: List[Row],
@@ -330,30 +344,29 @@ class LRPlaceable(Placeable):
         final_rows.append(current_row)
 
         # Act 3. Place Right Vertical Elements
-        max_row = max(*final_rows)
+        max_row = max(final_rows)
         row_count = max_row - start_row
+
+        if self.pack_control_columns:
+            # Row.place appends after the last cell, so a short bank can
+            # accommodate several controls per row without adding empty rows.
+            for column in vertical_right:
+                for i, element in enumerate(column):
+                    row_list[start_row + i * row_count // len(column)].place(element)
+            return max_row
 
         for column in vertical_right:
             current_row = start_row
-
-            ## Attempt to spread them out across rows.
-            ## TODO: Look into spreading out the left ones as well?
-            rows_per_element = max(1, math.floor(row_count / len(column)))
-            for el in column:
-                r = row_list[current_row]
-                r.place(el)
+            rows_per_element = max(1, row_count // len(column))
+            for element in column:
+                row_list[current_row].place(element)
                 current_row += rows_per_element
-
-        final_rows.append(current_row)
-
-        # Epilogue
-        max_row = max(*final_rows)
-        # Row.fill_rows(row_list, start_row, max_row)
-        return max_row
+        return max(max_row, current_row)
 
 
 class Slice_16(LRPlaceable):  # A Slice_16 is defined as 2 RAM8 slices (16 words)
-    def __init__(self, instances: List[Instance]):
+    def __init__(self, instances: List[Instance], pack_control_columns: bool = False):
+        super().__init__(pack_control_columns)
         raw_slices: Dict[int, List[Instance]] = {}
         raw_doregs: Dict[int, List[Instance]] = {}
 
@@ -451,7 +464,13 @@ class Slice_16(LRPlaceable):  # A Slice_16 is defined as 2 RAM8 slices (16 words
 
 
 class Block(LRPlaceable):  # A block is defined as 4 slices (32 words)
-    def __init__(self, instances: List[Instance]):
+    def __init__(
+        self,
+        instances: List[Instance],
+        pack_control_columns: bool = False,
+        balance_mux_rows: bool = False,
+    ):
+        super().__init__(pack_control_columns)
         raw_blocks: Dict[int, List[Instance]] = {}
         raw_domuxes: Dict[int, List[Instance]] = {}
 
@@ -490,8 +509,12 @@ class Block(LRPlaceable):  # A block is defined as 4 slices (32 words)
 
         self.dicts_to_lists()
 
-        self.blocks = d2a({k: Slice_16(v) for k, v in raw_blocks.items()})
-        self.domuxes = d2a({k: Mux(v) for k, v in raw_domuxes.items()})
+        self.blocks = d2a(
+            {k: Slice_16(v, pack_control_columns) for k, v in raw_blocks.items()}
+        )
+        self.domuxes = d2a(
+            {k: Mux(v, balance_mux_rows) for k, v in raw_domuxes.items()}
+        )
 
     def place(self, row_list: List[Row], start_row: int = 0):
         def place_horizontal_elements(start_row: int):
@@ -534,7 +557,14 @@ class Block(LRPlaceable):  # A block is defined as 4 slices (32 words)
 
 
 class HigherLevelPlaceable(LRPlaceable):
-    def __init__(self, instances: List[Instance], block_size: int):
+    def __init__(
+        self,
+        instances: List[Instance],
+        block_size: int,
+        pack_control_columns: bool = False,
+        balance_mux_rows: bool = False,
+    ):
+        super().__init__(pack_control_columns)
         raw_blocks: Dict[int, List[Instance]] = {}
 
         def process_block(instance, block):
@@ -579,9 +609,16 @@ class HigherLevelPlaceable(LRPlaceable):
         self.dicts_to_lists()
 
         self.blocks = d2a(
-            {k: create_hierarchy(v, block_size) for k, v in raw_blocks.items()}
+            {
+                k: create_hierarchy(
+                    v, block_size, pack_control_columns, balance_mux_rows
+                )
+                for k, v in raw_blocks.items()
+            }
         )
-        self.domuxes = d2a({k: Mux(v) for k, v in raw_domuxes.items()})
+        self.domuxes = d2a(
+            {k: Mux(v, balance_mux_rows) for k, v in raw_domuxes.items()}
+        )
 
     def place(self, row_list: List[Row], start_row: int = 0):
         def symmetrically_placeable():
@@ -648,14 +685,16 @@ class HigherLevelPlaceable(LRPlaceable):
         return len(self.blocks) * (self.blocks[0].word_count())
 
 
-def create_hierarchy(instances, word_count):
+def create_hierarchy(
+    instances, word_count, pack_control_columns=False, balance_mux_rows=False
+):
     hierarchy = None
     if word_count == 1:
         hierarchy = Word(instances)
     elif word_count == 8:
         hierarchy = Slice(instances)
     elif word_count == 32:
-        hierarchy = Block(instances)
+        hierarchy = Block(instances, pack_control_columns, balance_mux_rows)
     else:
         """
         I derived this equation based on the structure we have.
@@ -670,5 +709,7 @@ def create_hierarchy(instances, word_count):
             return 32 * (4 ** math.ceil(math.log2(x / 128) / 2))
 
         block_size = f(word_count)
-        hierarchy = HigherLevelPlaceable(instances, block_size)
+        hierarchy = HigherLevelPlaceable(
+            instances, block_size, pack_control_columns, balance_mux_rows
+        )
     return hierarchy

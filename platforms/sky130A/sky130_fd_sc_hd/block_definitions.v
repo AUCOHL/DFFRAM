@@ -3,6 +3,12 @@
 // Add 1x2 binary decoder
 `default_nettype none
 
+`ifdef DFFRAM_BANKED_DUAL_READ
+`ifndef DFFRAM_COMPACT_READ
+`define DFFRAM_COMPACT_READ
+`endif
+`endif
+
 module DEC1x2 (
     input           EN,
     input           A,
@@ -67,20 +73,26 @@ endmodule
 
 module MUX4x1 #(parameter   WIDTH=32)
 (
+    input   wire                CLK,
     input   wire [WIDTH-1:0]     A0, A1, A2, A3,
     input   wire [1:0]          S,
     output  wire [WIDTH-1:0]     X
 );
     localparam SIZE = WIDTH/8;
     wire [SIZE-1:0] SEL0, SEL1;
+    wire [1:0] S_REG;
 
 `ifndef NO_DIODES
     (* keep = "true" *)
     sky130_fd_sc_hd__diode_2 SEL_DIODE [1:0] (.DIODE(S));
 `endif
 
-    sky130_fd_sc_hd__clkbuf_2 SEL0BUF[SIZE-1:0] (.X(SEL0), .A(S[0]));
-    sky130_fd_sc_hd__clkbuf_2 SEL1BUF[SIZE-1:0] (.X(SEL1), .A(S[1]));
+    // The select is registered at the rising edge of CLK, like the data in the slices' output
+    // registers (OUTREG): the output is the word addressed at that edge, whatever the address
+    // is afterwards. Without it, the output followed the current address bits.
+    sky130_fd_sc_hd__dfxtp_1 SELREG[1:0] (.D(S), .Q(S_REG), .CLK(CLK));
+    sky130_fd_sc_hd__clkbuf_2 SEL0BUF[SIZE-1:0] (.X(SEL0), .A(S_REG[0]));
+    sky130_fd_sc_hd__clkbuf_2 SEL1BUF[SIZE-1:0] (.X(SEL1), .A(S_REG[1]));
     generate
         genvar i;
 
@@ -111,13 +123,19 @@ endmodule
 
 module MUX2x1 #(parameter   WIDTH=32)
 (
+    input   wire                CLK,
     input   wire [WIDTH-1:0]    A0, A1,
     input   wire                S,
     output  wire [WIDTH-1:0]    X
 );
     localparam SIZE = WIDTH/8;
     wire [SIZE-1:0] SEL;
-    sky130_fd_sc_hd__clkbuf_2 SEL0BUF[SIZE-1:0] (.X(SEL), .A(S));
+    wire [0:0] S_REG;
+    // The select is registered at the rising edge of CLK, like the data in the slices' output
+    // registers (OUTREG): the output is the word addressed at that edge, whatever the address
+    // is afterwards. Without it, the output followed the current address bits.
+    sky130_fd_sc_hd__dfxtp_1 SELREG[0:0] (.D(S), .Q(S_REG), .CLK(CLK));
+    sky130_fd_sc_hd__clkbuf_2 SEL0BUF[SIZE-1:0] (.X(SEL), .A(S_REG[0]));
     generate
         genvar i;
         for(i=0; i<SIZE; i=i+1) begin : M
@@ -194,7 +212,11 @@ module BYTE #(  parameter   USE_LATCH=1)(
                 sky130_fd_sc_hd__dfxtp_1 STORAGE ( .D(Di0[i]), .Q(Q_WIRE[i]), .CLK(GCLK) );
             else 
                 sky130_fd_sc_hd__dlxtp_1 STORAGE (.Q(Q_WIRE[i]), .D(Di0[i]), .GATE(GCLK) );
+`ifdef DFFRAM_COMPACT_READ
+            sky130_fd_sc_hd__einvn_0 OBUF0 ( .A(Q_WIRE[i]), .Z(Do0[i]), .TE_B(SEL0_B) );
+`else
             sky130_fd_sc_hd__ebufn_2 OBUF0 ( .A(Q_WIRE[i]), .Z(Do0[i]), .TE_B(SEL0_B) );
+`endif
         end
     endgenerate 
   
@@ -223,15 +245,25 @@ module BYTE_1RW1R #(  parameter   USE_LATCH=1)(
         sky130_fd_sc_hd__diode_2 DIODE_CLK (.DIODE(CLK));
 `endif
 
+`ifdef DFFRAM_BANKED_DUAL_READ
+        sky130_fd_sc_hd__dlclkp_1 CG (.CLK(CLK), .GCLK(GCLK), .GATE(WE0));
+`else
         if(USE_LATCH == 1) begin
             sky130_fd_sc_hd__inv_1 CLKINV(.Y(CLK_B), .A(CLK));
             sky130_fd_sc_hd__dlclkp_1 CG( .CLK(CLK_B), .GCLK(GCLK), .GATE(WE0_WIRE) );
         end else
             sky130_fd_sc_hd__dlclkp_1 CG( .CLK(CLK), .GCLK(GCLK), .GATE(WE0_WIRE) );
     
+`endif
+`ifdef DFFRAM_BANKED_DUAL_READ
+        // The word drives both active-low selects and the phase-correct write clock.
+        assign SEL0_B = SEL0;
+        assign SEL1_B = SEL1;
+`else
         sky130_fd_sc_hd__inv_1 SEL0INV (.Y(SEL0_B), .A(SEL0));
         sky130_fd_sc_hd__inv_1 SEL1INV (.Y(SEL1_B), .A(SEL1));
         sky130_fd_sc_hd__and2_1 CGAND( .A(SEL0), .B(WE0), .X(WE0_WIRE) );
+`endif
     
         for(i=0; i<8; i=i+1) begin : BIT
             if(USE_LATCH == 0)
@@ -239,8 +271,13 @@ module BYTE_1RW1R #(  parameter   USE_LATCH=1)(
             else 
                 sky130_fd_sc_hd__dlxtp_1 STORAGE (.Q(Q_WIRE[i]), .D(Di0[i]), .GATE(GCLK) );
 
+`ifdef DFFRAM_COMPACT_READ
+            sky130_fd_sc_hd__einvn_0 OBUF0 ( .A(Q_WIRE[i]), .Z(Do0[i]), .TE_B(SEL0_B) );
+            sky130_fd_sc_hd__einvn_0 OBUF1 ( .A(Q_WIRE[i]), .Z(Do1[i]), .TE_B(SEL1_B) );
+`else
             sky130_fd_sc_hd__ebufn_2 OBUF0 ( .A(Q_WIRE[i]), .Z(Do0[i]), .TE_B(SEL0_B) );
             sky130_fd_sc_hd__ebufn_2 OBUF1 ( .A(Q_WIRE[i]), .Z(Do1[i]), .TE_B(SEL1_B) );
+`endif
         end
     endgenerate 
   
@@ -282,9 +319,15 @@ module WORD_1RW1R #( parameter  USE_LATCH=1,
 
     wire SEL0_buf, SEL1_buf;
     wire CLK_buf;
+`ifdef DFFRAM_BANKED_DUAL_READ
+    sky130_fd_sc_hd__clkinv_4 SEL0BUF (.Y(SEL0_buf), .A(SEL0));
+    sky130_fd_sc_hd__clkinv_4 SEL1BUF (.Y(SEL1_buf), .A(SEL1));
+    sky130_fd_sc_hd__dlclkp_2 CLKBUF (.GCLK(CLK_buf), .CLK(CLK), .GATE(SEL0));
+`else
     sky130_fd_sc_hd__clkbuf_2 SEL0BUF (.X(SEL0_buf), .A(SEL0));
     sky130_fd_sc_hd__clkbuf_2 SEL1BUF (.X(SEL1_buf), .A(SEL1));
     sky130_fd_sc_hd__clkbuf_4 CLKBUF (.X(CLK_buf), .A(CLK));
+`endif
     generate
         genvar i;
             for(i=0; i<WSIZE; i=i+1) begin : BYTE
@@ -315,6 +358,48 @@ module CLKBUF_16 (input A, output X);
 sky130_fd_sc_hd__clkbuf_16 __cell__ (.A(A), .X(X));
 
 endmodule
+
+`ifdef DFFRAM_BANKED_DUAL_READ
+// Bank selects drive long wires across the 128- and 256-word arrays.
+module BANK_DEC1x2 (input EN, A, output [1:0] SEL);
+    sky130_fd_sc_hd__and2b_4 AND0 (.X(SEL[0]), .A_N(A), .B(EN));
+    sky130_fd_sc_hd__and2_4  AND1 (.X(SEL[1]), .A(A), .B(EN));
+endmodule
+
+module BANK_DEC2x4 (input EN, input [1:0] A, output [3:0] SEL);
+    sky130_fd_sc_hd__nor3b_4 AND0 (.Y(SEL[0]), .A(A[0]), .B(A[1]), .C_N(EN));
+    sky130_fd_sc_hd__and3b_4 AND1 (.X(SEL[1]), .A_N(A[1]), .B(A[0]), .C(EN));
+    sky130_fd_sc_hd__and3b_4 AND2 (.X(SEL[2]), .A_N(A[0]), .B(A[1]), .C(EN));
+    sky130_fd_sc_hd__and3_4  AND3 (.X(SEL[3]), .A(A[1]), .B(A[0]), .C(EN));
+endmodule
+
+module DFFRAM_WRITE_EN (input EN, WE, output X);
+    sky130_fd_sc_hd__and2_1 __cell__ (.A(EN), .B(WE), .X(X));
+endmodule
+
+// Hold the inverted input bus high in banks and byte lanes with no write.
+module DFFRAM_WRITE_DATA (input A, EN, output X);
+    sky130_fd_sc_hd__nand2_8 __cell__ (.A(A), .B(EN), .Y(X));
+endmodule
+
+module DFFRAM_SLICE_CLOCK #(parameter USE_LATCH=1) (input A, EN, output X);
+    wire capture_clock;
+    generate
+        if (USE_LATCH) begin
+            sky130_fd_sc_hd__clkinv_2 PHASE (.A(A), .Y(capture_clock));
+        end else begin
+            assign capture_clock = A;
+        end
+    endgenerate
+    sky130_fd_sc_hd__dlclkp_2 GATE (.CLK(capture_clock), .GATE(EN), .GCLK(X));
+endmodule
+`endif
+
+`ifdef DFFRAM_COMPACT_READ
+module DFFRAM_DATA_INV (input A, output X);
+    sky130_fd_sc_hd__inv_16 __cell__ (.A(A), .Y(X));
+endmodule
+`endif
 
 module DIODE (input DIODE);
 

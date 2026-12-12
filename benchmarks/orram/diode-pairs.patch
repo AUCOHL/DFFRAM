@@ -1,0 +1,53 @@
+--- a/models/ram/model.v
++++ b/models/ram/model.v
+@@ -508,2 +508,8 @@
+
++`ifdef DFFRAM_BANKED_DUAL_READ
++`ifndef NO_DIODES
++    (* keep = "true" *) DIODE PILOT_DIODE_WE[WSIZE-1:0] (.DIODE(WE0));
++    (* keep = "true" *) DIODE PILOT_DIODE_EN1 (.DIODE(EN1));
++`endif
++`endif
+     CLKBUF_2   WEBUF[WSIZE-1:0]     (.X(WE0_buf),  .A(WE0));
+--- a/librelane_plugin_dffram/scripts/odbpy/placeram/word_rows.py
++++ b/librelane_plugin_dffram/scripts/odbpy/placeram/word_rows.py
+@@ -129,2 +129,15 @@
+         byte_count = len(self.words[0].bytes)
++        # Pair each structural protection diode with its receiving buffer before filler placement.
++        companions = {}
++        for _, _, cells in self.control_groups():
++            for cell in cells:
++                name = cell.getName()
++                if "PILOT_DIODE_WE" in name:
++                    companions[name.replace("PILOT_DIODE_WE", "WEBUF")] = cell
++                elif "PILOT_DIODE_EN1" in name:
++                    companions[name.replace("PILOT_DIODE_EN1", "EN1BUF")] = cell
++                elif len(self.words) == 256 and ".RAM128.DIODE_A1" in name:
++                    companions[name.replace("DIODE_A1", "A1BUF")] = cell
++        skip = {cell.getName() for cell in companions.values()}
++        paired = set()
+         groups = defaultdict(list)
+@@ -133,2 +146,4 @@
+             for cell in cells:
++                if cell.getName() in skip:
++                    continue
+                 key = control_column(cell, byte_count)
+@@ -139,3 +154,12 @@
+             for cell, eligible in groups[key]:
+-                min(eligible, key=lambda row: row.width).place(cell)
++                row = min(eligible, key=lambda row: row.width)
++                diode = companions.get(cell.getName())
++                if diode is not None:
++                    # Reserve the full pair together so the row does not insert a tap between them.
++                    row.tap(cell.getMaster().getWidth() + diode.getMaster().getWidth())
++                    row.place(diode, ignore_tap=True)
++                    row.place(cell, ignore_tap=True)
++                    paired.add(cell.getName())
++                else:
++                    row.place(cell)
+
+@@ -156,2 +180,4 @@
+         place_controls(("word", 0))
++        if paired != set(companions):
++            raise DataError("Unmatched antenna-diode receiver")
+         return start_row + len(rows)

@@ -19,11 +19,13 @@ class Mux(Placeable):
     Constraint: The number of selection buffers is necessarily == the number of bytes.
     """
 
-    def __init__(self, instances: List[Instance]):
+    def __init__(self, instances: List[Instance], balance_rows: bool = False):
+        self.balance_rows = balance_rows
         self.sieve(
             instances,
             [
                 S(variable="sel_diodes", groups=["selection_line"]),
+                S(variable="selregs", groups=["selection_line"]),
                 S(variable="selbufs", groups=["selection_line", "byte"]),
                 S(variable="muxes", groups=["byte", "bit"]),
                 S(
@@ -51,22 +53,35 @@ class Mux(Placeable):
 
         fill_to = current_row + row_increment
 
-        for diode, line_buffers in zip_longest(self.sel_diodes, self.selbufs):
+        # the selection registers go in front of the buffers they drive
+        for diode, reg, line_buffers in zip_longest(
+            self.sel_diodes, self.selregs, self.selbufs
+        ):
             if diode is not None:
                 diode_row.place(diode)
+            if reg is not None:
+                row.place(reg)
             for buf in line_buffers:
                 row.place(buf)
             Row.fill_rows(row_list, fill_from, fill_to)
 
+        balance = self.balance_rows and diode_row is not None
         byte = len(self.muxes)
         for i in range(byte):
             for mux, line_diodes in zip_longest(
                 self.muxes[i], self.mux_input_diodes[i]
             ):
-                row.place(mux)
+                # Put the mux on the shorter row and its input diodes opposite it.
+                mux_row, inputs_row = row, diode_row
+                if balance and line_diodes and diode_row.x < row.x:
+                    mux_row, inputs_row = diode_row, row
+                mux_row.place(mux)
                 if line_diodes is not None:
                     for diode in line_diodes:
-                        diode_row.place(diode)
+                        inputs_row.place(diode)
+                if not balance:
+                    Row.fill_rows(row_list, fill_from, fill_to)
+            if balance:
                 Row.fill_rows(row_list, fill_from, fill_to)
 
         return current_row + row_increment
