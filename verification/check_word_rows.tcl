@@ -33,8 +33,14 @@ if {$words_per_row == 2} {
 }
 set row [lindex [[ord::get_db_block] getRows] 0]
 set pitch [[$row getSite] getHeight]
-if {[lindex $ys end] - [lindex $ys 0] != ($rows - 1) * $pitch} {
-    error "Expected consecutive word rows at the $pitch DBU site pitch"
+for {set i 0} {$i < $rows} {incr i} {
+    set offset $i
+    if {[info exists ::env(COLUMN_LAYOUT)] && $::env(COLUMN_LAYOUT)} {
+        set offset [expr {9 * ($i / 8) + ($i % 8) + ($i % 8 >= 4)}]
+    }
+    if {[lindex $ys $i] - [lindex $ys 0] != $offset * $pitch} {
+        error "Unexpected position of storage row $i at site pitch $pitch"
+    }
 }
 dict for {word bits} $bits_by_word {
     if {$bits != $::env(BITS)} { error "$word has $bits storage bits, expected $::env(BITS)" }

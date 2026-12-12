@@ -73,15 +73,20 @@ class Byte(Placeable):
         for bit in self.bits:
             bit.place(row_list, start_row)
 
-        r.place(self.clockgate)
-        r.place(self.cgand)
-        r.place(self.clkdiode)
-        for selinv in self.selinvs:
-            r.place(selinv)
-        if self.clkinv is not None:
-            r.place(self.clkinv)
+        self.place_controls(r)
 
         return start_row
+
+    def place_controls(self, row: Row):
+        for cell in [
+            self.clockgate,
+            self.cgand,
+            self.clkdiode,
+            *self.selinvs,
+            self.clkinv,
+        ]:
+            if cell is not None:
+                row.place(cell)
 
 
 class Word(Placeable):
@@ -113,11 +118,14 @@ class Word(Placeable):
                 for cell in byte_controls[index]:
                     r.place(cell)
 
-        r.place(self.clkbuf)
-        for selbuf in self.selbufs:
-            r.place(selbuf)
+        self.place_controls(r)
 
         return start_row + 1
+
+    def place_controls(self, row: Row):
+        row.place(self.clkbuf)
+        for cell in self.selbufs:
+            row.place(cell)
 
     def word_count(self):
         return 1

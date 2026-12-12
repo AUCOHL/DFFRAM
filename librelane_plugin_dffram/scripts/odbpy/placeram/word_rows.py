@@ -4,6 +4,7 @@ from collections import defaultdict
 
 from .data import Word
 from .placeable import DataError, Placeable
+from .row import Row
 
 
 def byte_lane(instance, byte_count):
@@ -19,6 +20,20 @@ def byte_lane(instance, byte_count):
             return None
         index = int(bit[1]) // 8
     return index if index < byte_count else None
+
+
+def control_column(cell, byte_count):
+    name = cell.getName().replace("\\", "")
+    bit = re.search(r"(?:FLOATBUF[01]|DIBUF|DIODE_DI|DIODE_A[0-3]MUX)\[(\d+)\]", name)
+    if bit:
+        return "bit", int(bit[1])
+    byte = byte_lane(cell, byte_count)
+    if byte is None:
+        return "word", 0
+    local_bit = re.search(r"(?:Do_FF|DIODE|MUX)\[(\d+)\]$", name)
+    if local_bit:
+        return "bit", byte * 8 + int(local_bit[1])
+    return "byte", byte
 
 
 class WordRows(Placeable):
@@ -104,7 +119,46 @@ class WordRows(Placeable):
             row_widths[row] += width
         return max(row_widths), controls
 
+    def place_columns(self, row_list, start_row):
+        # Insert a row of shared cells between the two halves of each eight-word slice.
+        count = len(self.words)
+        if count % 8:
+            raise DataError("Bit-column placement requires complete eight-word slices.")
+        rows = row_list[start_row : start_row + count // 8 * 9]
+        word_rows = [i // 8 * 9 + i % 8 + (i % 8 >= 4) for i in range(count)]
+        byte_count = len(self.words[0].bytes)
+        groups = defaultdict(list)
+        for first, end, cells in self.control_groups():
+            bank_rows = rows[first // 8 * 9 : end // 8 * 9]
+            for cell in cells:
+                key = control_column(cell, byte_count)
+                eligible = bank_rows if key[0] == "word" else bank_rows[4::9]
+                groups[key].append((cell, eligible))
+
+        def place_controls(key):
+            for cell, eligible in groups[key]:
+                min(eligible, key=lambda row: row.width).place(cell)
+
+        for byte in range(byte_count):
+            for bit in range(8):
+                for first in range(0, len(rows), 9):
+                    word_row, shared_row = rows[first], rows[first + 4]
+                    if shared_row.x < word_row.x:
+                        Row.fill_rows([word_row, shared_row], 0, 2)
+                for word, index in zip(self.words, word_rows):
+                    word.bytes[byte].bits[bit].place(rows, index)
+                place_controls(("bit", byte * 8 + bit))
+            for word, index in zip(self.words, word_rows):
+                word.bytes[byte].place_controls(rows[index])
+            place_controls(("byte", byte))
+        for word, index in zip(self.words, word_rows):
+            word.place_controls(rows[index])
+        place_controls(("word", 0))
+        return start_row + len(rows)
+
     def place(self, row_list, start_row=0):
+        if self.layout == "columns":
+            return self.place_columns(row_list, start_row)
         if self.layout == "edge":
             for i, word in enumerate(self.words, start_row):
                 word.place(row_list, i)

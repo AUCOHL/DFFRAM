@@ -3,6 +3,12 @@
 // Add 1x2 binary decoder
 `default_nettype none
 
+`ifdef DFFRAM_BANKED_DUAL_READ
+`ifndef DFFRAM_COMPACT_READ
+`define DFFRAM_COMPACT_READ
+`endif
+`endif
+
 module DEC1x2 (
     input           EN,
     input           A,
@@ -239,15 +245,25 @@ module BYTE_1RW1R #(  parameter   USE_LATCH=1)(
         sky130_fd_sc_hd__diode_2 DIODE_CLK (.DIODE(CLK));
 `endif
 
+`ifdef DFFRAM_BANKED_DUAL_READ
+        sky130_fd_sc_hd__dlclkp_1 CG (.CLK(CLK), .GCLK(GCLK), .GATE(WE0));
+`else
         if(USE_LATCH == 1) begin
             sky130_fd_sc_hd__inv_1 CLKINV(.Y(CLK_B), .A(CLK));
             sky130_fd_sc_hd__dlclkp_1 CG( .CLK(CLK_B), .GCLK(GCLK), .GATE(WE0_WIRE) );
         end else
             sky130_fd_sc_hd__dlclkp_1 CG( .CLK(CLK), .GCLK(GCLK), .GATE(WE0_WIRE) );
     
+`endif
+`ifdef DFFRAM_BANKED_DUAL_READ
+        // The word drives both active-low selects and the phase-correct write clock.
+        assign SEL0_B = SEL0;
+        assign SEL1_B = SEL1;
+`else
         sky130_fd_sc_hd__inv_1 SEL0INV (.Y(SEL0_B), .A(SEL0));
         sky130_fd_sc_hd__inv_1 SEL1INV (.Y(SEL1_B), .A(SEL1));
         sky130_fd_sc_hd__and2_1 CGAND( .A(SEL0), .B(WE0), .X(WE0_WIRE) );
+`endif
     
         for(i=0; i<8; i=i+1) begin : BIT
             if(USE_LATCH == 0)
@@ -303,9 +319,15 @@ module WORD_1RW1R #( parameter  USE_LATCH=1,
 
     wire SEL0_buf, SEL1_buf;
     wire CLK_buf;
+`ifdef DFFRAM_BANKED_DUAL_READ
+    sky130_fd_sc_hd__clkinv_4 SEL0BUF (.Y(SEL0_buf), .A(SEL0));
+    sky130_fd_sc_hd__clkinv_4 SEL1BUF (.Y(SEL1_buf), .A(SEL1));
+    sky130_fd_sc_hd__dlclkp_2 CLKBUF (.GCLK(CLK_buf), .CLK(CLK), .GATE(SEL0));
+`else
     sky130_fd_sc_hd__clkbuf_2 SEL0BUF (.X(SEL0_buf), .A(SEL0));
     sky130_fd_sc_hd__clkbuf_2 SEL1BUF (.X(SEL1_buf), .A(SEL1));
     sky130_fd_sc_hd__clkbuf_4 CLKBUF (.X(CLK_buf), .A(CLK));
+`endif
     generate
         genvar i;
             for(i=0; i<WSIZE; i=i+1) begin : BYTE
@@ -336,6 +358,29 @@ module CLKBUF_16 (input A, output X);
 sky130_fd_sc_hd__clkbuf_16 __cell__ (.A(A), .X(X));
 
 endmodule
+
+`ifdef DFFRAM_BANKED_DUAL_READ
+module DFFRAM_WRITE_EN (input EN, WE, output X);
+    sky130_fd_sc_hd__and2_1 __cell__ (.A(EN), .B(WE), .X(X));
+endmodule
+
+// Hold the inverted input bus high in banks and byte lanes with no write.
+module DFFRAM_WRITE_DATA (input A, EN, output X);
+    sky130_fd_sc_hd__nand2_8 __cell__ (.A(A), .B(EN), .Y(X));
+endmodule
+
+module DFFRAM_SLICE_CLOCK #(parameter USE_LATCH=1) (input A, EN, output X);
+    wire capture_clock;
+    generate
+        if (USE_LATCH) begin
+            sky130_fd_sc_hd__clkinv_2 PHASE (.A(A), .Y(capture_clock));
+        end else begin
+            assign capture_clock = A;
+        end
+    endgenerate
+    sky130_fd_sc_hd__dlclkp_2 GATE (.CLK(capture_clock), .GATE(EN), .GCLK(X));
+endmodule
+`endif
 
 `ifdef DFFRAM_COMPACT_READ
 module DFFRAM_DATA_INV (input A, output X);

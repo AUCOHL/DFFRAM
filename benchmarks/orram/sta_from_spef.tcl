@@ -14,8 +14,34 @@ check_setup -unconstrained_endpoints -loops
 report_checks -path_delay max -group_path_count 1
 report_checks -path_delay min -group_path_count 1
 puts [format "SLACK setup_ns=%.6f hold_ns=%.6f" [sta::worst_slack -max] [sta::worst_slack -min]]
+if {[info exists ::env(SWEEP_SETUP_PERIOD)]} {
+    source [file join [file dirname [info script]] setup_period.tcl]
+}
 if {[info exists ::env(ACTIVITY_VCD)]} {
     read_vcd -scope dual_port_activity/dut $::env(ACTIVITY_VCD)
     report_activity_annotation
+    if {[info exists ::env(TRISTATE_ACTIVITY)]} {
+        puts "POWER_WITH_RESOLVED_ACTIVITY_ON_EVERY_DRIVER"
+        report_power -digits 6
+        set table [open $::env(TRISTATE_ACTIVITY) r]
+        set drivers [dict create]
+        while {[gets $table line] >= 0} {
+            lassign [split $line "\t"] name activity duty
+            dict set drivers $name [list $activity $duty]
+        }
+        close $table
+        set count 0
+        foreach cell [get_cells -hierarchical *] {
+            set name [string map [list "\\" ""] [get_full_name $cell]]
+            if {![dict exists $drivers $name]} { continue }
+            lassign [dict get $drivers $name] activity duty
+            set output [get_pins -of_objects $cell -filter {name == Z}]
+            if {[llength $output] != 1} { error "Expected a single tristate output on $name" }
+            set_power_activity -pins $output -activity $activity -duty $duty -clock memory
+            incr count
+        }
+        if {$count != [dict size $drivers]} { error "Missing tristate activity assignments" }
+        puts "POWER_WITH_SELECTED_DRIVER_ACTIVITY $count"
+    }
     report_power -digits 6
 }

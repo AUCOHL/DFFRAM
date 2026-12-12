@@ -138,6 +138,15 @@ jobs:
           dual="${top}_1RW1R"
           make -C verification rtl-x32 VARIANT=1RW1R
           make -C verification gate-level VARIANT=1RW1R GATE_NETLIST="$PWD/products/$dual/nl/$dual.nl.v"
+          nix develop --command ./dffram.py "${WORDS}x32" --manual-pdk --pdk-root "$PDK_ROOT" \
+            -p sky130A -s sky130_fd_sc_hd -v 1RW1R --banked-dual-read \
+            --to OpenROAD.GeneratePDN --run-tag banked-dual-read
+          for storage in 0 1; do
+            make -C verification rtl-x32 VARIANT=1RW1R BANKED_DUAL_READ=1 USE_LATCH="$storage"
+          done
+          make -C verification gate-level VARIANT=1RW1R GATE_NETLIST="$PWD/products/$dual/nl/$dual.nl.v"
+          INPUT_ODB="$PWD/products/$dual/odb/$dual.odb" BITS=32 COLUMN_LAYOUT=1 \
+            nix develop --command openroad -no_init -exit verification/check_word_rows.tcl
       # - name: Upload Build Folder [TEMP]
       #   uses: actions/upload-artifact@v3
       #   if: always()

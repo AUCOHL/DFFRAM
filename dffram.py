@@ -60,13 +60,18 @@ from librelane.flows import cloup_flow_opts, Flow
 )
 @cloup.option(
     "--word-rows",
-    type=cloup.Choice(["edge", "byte", "paired"]),
+    type=cloup.Choice(["edge", "byte", "paired", "columns"]),
     help="Place one or two words per row with bank-local controls (experimental).",
 )
 @cloup.option(
     "--compact-read-drivers",
     is_flag=True,
     help="Share write-data inversion across each bank's SKY130 HD read drivers (experimental).",
+)
+@cloup.option(
+    "--banked-dual-read",
+    is_flag=True,
+    help="Share read registers across 32 words and gate inactive write paths (experimental SKY130 HD 1RW1R).",
 )
 @cloup_flow_opts(accept_config_files=False)
 @cloup.argument("size", default="32x32", nargs=1)
@@ -94,6 +99,7 @@ def main(
     balance_mux_rows,
     word_rows,
     compact_read_drivers,
+    banked_dual_read,
     **kwargs,
 ):
     if variant == "DEFAULT":
@@ -126,6 +132,13 @@ def main(
     words = int(m[1])
     word_width = int(m[2])
     word_width_bytes = word_width // 8
+
+    if banked_dual_read:
+        if variant != "1RW1R":
+            err("--banked-dual-read requires the 1RW1R RAM variant.")
+            exit(os.EX_USAGE)
+        compact_read_drivers = True
+        word_rows = word_rows or "columns"
 
     if word_rows and (building_blocks != "ram" or variant not in (None, "1RW1R")):
         err("--word-rows requires a 1RW or 1RW1R RAM.")
@@ -192,6 +205,11 @@ def main(
         logical_width = word_width
 
     rt_max_layer = tech_info["metal_layers"]["rt-max-layer"]
+    synth_defines = []
+    if compact_read_drivers:
+        synth_defines.append("DFFRAM_COMPACT_READ")
+    if banked_dual_read:
+        synth_defines.append("DFFRAM_BANKED_DUAL_READ")
 
     TargetFlow = Flow.factory.get(flow_name) or Flow.factory.get("DFFRAMFlow")
     dffram_flow = TargetFlow(
@@ -210,11 +228,7 @@ def main(
             "PACK_CONTROL_COLUMNS": pack_control_columns,
             "BALANCE_MUX_ROWS": balance_mux_rows,
             "WORD_ROW_LAYOUT": word_rows or "hierarchical",
-            **(
-                {"VERILOG_DEFINES": ["DFFRAM_COMPACT_READ"]}
-                if compact_read_drivers
-                else {}
-            ),
+            **({"VERILOG_DEFINES": synth_defines} if synth_defines else {}),
             "VERILOG_FILES": [
                 block_definitions_used,
                 bb_used,

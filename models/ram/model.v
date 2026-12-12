@@ -53,7 +53,11 @@ module RAM8_1RW1R #( parameter     USE_LATCH=1,
     DEC3x8 DEC1 (.EN(EN1), .A(A1), .SEL(SEL1));
     
     CLKBUF_2 WEBUF[(WSIZE-1):0]   (.X(WE0_buf), .A(WE0));
+`ifdef DFFRAM_BANKED_DUAL_READ
+    DFFRAM_SLICE_CLOCK #(.USE_LATCH(USE_LATCH)) CLKBUF (.A(CLK), .EN(EN0), .X(CLK_buf));
+`else
     CLKBUF_2 CLKBUF (.X(CLK_buf), .A(CLK));
+`endif
 
     generate
         genvar i;
@@ -298,20 +302,41 @@ module RAM32_1RW1R #( parameter     USE_LATCH=1,
     wire                    EN0_buf;
     wire                    EN1_buf;
 
+`ifdef DFFRAM_BANKED_DUAL_READ
+    wire [3:0]              SEL0;
+    wire [3:0]              SEL1;
+`else
     wire [1:0]              SEL0;
     wire [1:0]              SEL1;
+`endif
 
     wire [4:0]              A0_buf;
     wire [4:0]              A1_buf;
     
     wire [(WSIZE-1):0]      WE0_buf;
 
+`ifdef DFFRAM_BANKED_DUAL_READ
+    wire [(WSIZE*8-1):0]    Do0_pre;
+    wire [(WSIZE*8-1):0]    Do1_pre;
+`else
     wire [(WSIZE*8-1):0]    Do0_pre[1:0];
     wire [(WSIZE*8-1):0]    Do1_pre[1:0];
+`endif
 
     wire [(WSIZE*8-1):0]    Di0_buf;
 
-`ifdef DFFRAM_COMPACT_READ
+`ifdef DFFRAM_BANKED_DUAL_READ
+    wire [WSIZE-1:0] byte_writing;
+    wire [WSIZE*8-1:0] bit_writing;
+    generate
+        genvar b;
+        for (b=0; b<WSIZE; b=b+1) begin : WRITE_DATA
+            DFFRAM_WRITE_EN ENABLE (.EN(EN0), .WE(WE0[b]), .X(byte_writing[b]));
+            assign bit_writing[8*b+:8] = {8{byte_writing[b]}};
+        end
+    endgenerate
+    DFFRAM_WRITE_DATA DIBUF[(WSIZE*8-1):0] (.X(Di0_buf), .A(Di0), .EN(bit_writing));
+`elsif DFFRAM_COMPACT_READ
     DFFRAM_DATA_INV DIBUF[(WSIZE*8-1):0] (.X(Di0_buf), .A(Di0));
 `else
     CLKBUF_16  DIBUF[(WSIZE*8-1):0] (.X(Di0_buf), .A(Di0));
@@ -325,8 +350,42 @@ module RAM32_1RW1R #( parameter     USE_LATCH=1,
     CLKBUF_2   EN0BUF               (.X(EN0_buf), .A(EN0));
     CLKBUF_2   EN1BUF               (.X(EN1_buf), .A(EN1));
 
-    //DEC2x4 DEC0 (.EN(EN0_buf), .A(A0_buf[6:5]), .SEL(SEL0));
+`ifdef DFFRAM_BANKED_DUAL_READ
+    // Four eight-word slices share a read bus and one output register per bit and port.
+    DEC2x4 DEC0 (.EN(EN0_buf), .A(A0_buf[4:3]), .SEL(SEL0));
+    DEC2x4 DEC1 (.EN(EN1_buf), .A(A1_buf[4:3]), .SEL(SEL1));
+    generate
+        genvar i;
+        for (i=0; i<4; i=i+1) begin : SLICE
+            RAM8_1RW1R #(.USE_LATCH(USE_LATCH), .WSIZE(WSIZE)) RAM8 (
+                .CLK(CLK), .EN0(SEL0[i]), .EN1(SEL1[i]), .WE0(WE0_buf),
+                .Di0(Di0_buf), .Do0(Do0_pre), .Do1(Do1_pre),
+                .A0(A0_buf[2:0]), .A1(A1_buf[2:0]));
+        end
+    endgenerate
+    // Drive zero on each disabled read bus before capturing the output.
+    wire [WSIZE-1:0] lo;
+    wire [WSIZE-1:0] float_buf_en;
+    CLKBUF_2   FBUFENBUF0[WSIZE-1:0] ( .X(float_buf_en), .A(EN0) );
+    CONB     TIE0[WSIZE-1:0] (.LO(lo), .HI());
 
+
+    wire [WSIZE-1:0] lo_1;
+    wire [WSIZE-1:0] float_buf_en_1;
+    CLKBUF_2   FBUFENBUF1[WSIZE-1:0] ( .X(float_buf_en_1), .A(EN1) );
+    CONB     TIE1[WSIZE-1:0] (.LO(lo_1), .HI());
+
+
+    generate
+        for (i=0; i< WSIZE; i=i+1) begin : BYTE
+            EBUFN_2 FLOATBUF0[(8*(i+1))-1:8*i] ( .A( lo[i] ), .Z(Do0_pre[(8*(i+1))-1:8*i]), .TE_B(float_buf_en[i]) );
+            EBUFN_2 FLOATBUF1[(8*(i+1))-1:8*i] ( .A( lo_1[i] ), .Z(Do1_pre[(8*(i+1))-1:8*i]), .TE_B(float_buf_en_1[i]) );
+        end
+    endgenerate
+
+    OUTREG #(.WIDTH(WSIZE*8)) Do0_REG ( .CLK(CLK), .Di(Do0_pre), .Do(Do0) );
+    OUTREG #(.WIDTH(WSIZE*8)) Do1_REG ( .CLK(CLK), .Di(Do1_pre), .Do(Do1) );
+`else
     DEC1x2 DEC0 (.EN(EN0_buf), .A(A0_buf[4]), .SEL(SEL0));
     DEC1x2 DEC1 (.EN(EN1_buf), .A(A1_buf[4]), .SEL(SEL1));
      generate
@@ -339,7 +398,8 @@ module RAM32_1RW1R #( parameter     USE_LATCH=1,
     // Output MUX    
     MUX2x1 #(.WIDTH(WSIZE*8)) Do0MUX ( .CLK(CLK), .A0(Do0_pre[0]), .A1(Do0_pre[1]), .S(A0_buf[4]), .X(Do0) );
     MUX2x1 #(.WIDTH(WSIZE*8)) Do1MUX ( .CLK(CLK), .A0(Do1_pre[0]), .A1(Do1_pre[1]), .S(A1_buf[4]), .X(Do1) );
-    
+`endif
+
 endmodule 
 
 
@@ -457,7 +517,7 @@ module RAM128_1RW1R #( parameter    USE_LATCH=1,
     
 `ifndef NO_DIODES
     (* keep = "true" *)
-    DIODE    DIODE_A1 [6:0]    (.DIODE(A0[6:0]));
+    DIODE    DIODE_A1 [6:0]    (.DIODE(A1[6:0]));
 `endif
     CLKBUF_2   A1BUF[6:0]           (.X(A1_buf),   .A(A1));
     CLKBUF_2   EN1BUF               (.X(EN1_buf),  .A(EN1));

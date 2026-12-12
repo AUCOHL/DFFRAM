@@ -72,6 +72,20 @@ output mux and its input diodes across their two rows and aligns each byte.
 These three experimental options can be measured independently.
 [Measured 32-bit footprints and verification results](../benchmarks/orram/x32.md)
 
+For a SKY130 HD 1RW1R macro, `--banked-dual-read` enables 32-word read
+banks, gated writes, compact read drivers and bit-column placement. Each
+eight-word slice has a row for shared controls between its two groups
+of four words. Use `BANKED_DUAL_READ=1` to select the same RTL in the
+dual-port verification target.
+
+```sh
+./dffram.py -p sky130A -s sky130_fd_sc_hd -v 1RW1R --latch --banked-dual-read 128x32
+make -C verification rtl-x32 WORDS=128 VARIANT=1RW1R BANKED_DUAL_READ=1 PDK_ROOT="$PDK_ROOT"
+```
+
+The [dual-port benchmark](../benchmarks/orram/1rw1r.md) gives the
+128- and 256-word footprints, routing settings and verification status.
+
 Use `-c KEY=VALUE` to override a LibreLane flow setting. For example,
 `-c DRT_THREADS=4` runs detailed routing with four threads. You can repeat
 `-c` to set additional variables.
