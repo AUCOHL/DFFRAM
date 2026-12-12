@@ -330,7 +330,7 @@ sipath run "$out/child.yaml" "$out/sipath-child"
 For the independent Netgen signoff in the verification table, select
 `lvs_netgen` in the child’s signoff step. The plugin documentation gives
 the exact check and requirement lists used.
-[siPath child signoff configuration](https://github.com/shalan/sipath/blob/shalan/dffram-plugin/plugins/dffram/README.md#dual-port-signoff)
+[siPath child signoff configuration](https://github.com/shalan/sipath/blob/main/plugins/dffram/README.md#dual-port-signoff)
 
 Set `WORDS=256` to reproduce the 1 KiB macro. To run the directed gate
 test directly on a published netlist, unpack it and pass its absolute
