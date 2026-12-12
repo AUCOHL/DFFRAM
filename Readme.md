@@ -170,7 +170,10 @@ antenna violations at both sizes. The worst measured ratios relative to the
 applicable limit were 0.993325× at 128 × 32 and 0.963× at 256 × 32.
 The repaired 1 KiB layout occupies 311,686 µm² and measured 11.519 ns and
 6.829 mW at the typical corner. Both routed gate netlists passed the directed
-and workload tests. Download the matching GDS, LEF, gate netlists, Liberty,
+and workload tests. Estimated power on the same workload was lower than
+registered ORRAM in all nine extracted corners at both sizes. [Power by corner](./benchmarks/orram/receiver-power.csv)
+
+Download the matching GDS, LEF, gate netlists, Liberty,
 SDF and extracted parasitics for either macro. [512 B views](./benchmarks/orram/receiver-layouts/RAM128_1RW1R-views.tar.xz) · [1 KiB views](./benchmarks/orram/receiver-layouts/RAM256_1RW1R-views.tar.xz) · [PPA, verification and repair commands](./benchmarks/orram/receiver-diodes.md)
 
 Smaller layouts meet a 2× project antenna ceiling while retaining nominal

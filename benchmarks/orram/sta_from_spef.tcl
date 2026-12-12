@@ -14,6 +14,8 @@ check_setup -unconstrained_endpoints -loops
 report_checks -path_delay max -group_path_count 1
 report_checks -path_delay min -group_path_count 1
 puts [format "SLACK setup_ns=%.6f hold_ns=%.6f" [sta::worst_slack -max] [sta::worst_slack -min]]
+puts [format "ELECTRICAL slew=%d capacitance=%d fanout=%d" \
+    [sta::max_slew_violation_count] [sta::max_capacitance_violation_count] [sta::max_fanout_violation_count]]
 if {[info exists ::env(SWEEP_SETUP_PERIOD)]} {
     source [file join [file dirname [info script]] setup_period.tcl]
 }

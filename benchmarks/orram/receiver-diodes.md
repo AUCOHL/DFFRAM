@@ -18,6 +18,8 @@ Area and density use the full routed SKY130 HD macro outline. Timing is the setu
 At 128 × 32 the repaired DFFRAM uses **18.4% less die area** and **11.1% less workload power** than registered ORRAM, with a **5.4% shorter typical setup period**.
 At 256 × 32 the repaired DFFRAM uses **14.7% less die area** and **19.2% less workload power** than registered ORRAM, with a **35.2% shorter typical setup period**.
 
+The repaired DFFRAM also used less estimated workload power than registered ORRAM in **all nine matched process and RC corners** at each size. The reduction ranged from **4.7% to 28.5%** at 128 words and **7.7% to 46.2%** at 256 words. Each power estimate uses the same functional stimulus at 16.5 ns and the corner's cell library and extracted parasitics. OpenSTA attributes shared-bus switching to the selected tristate driver. The estimates use zero-delay gate activity and exclude glitch power from timing-dependent transitions. Set `POWER_ALL_CORNERS=1` when running `measure_dual.sh` to reproduce the sweep. [All 54 measurements with internal, switching and leakage power](./receiver-power.csv)
+
 | Words × bits | Worst DFFRAM setup / hold slack at 16.5 ns | Worst ORRAM setup / hold slack at 16.5 ns | Worst setup period, DFFRAM / ORRAM | Corners with a shorter DFFRAM setup period |
 | --- | ---: | ---: | ---: | ---: |
 | 128 × 32 | +0.630 / +1.497 ns | -3.134 / -0.612 ns | 15.170 / 19.635 ns | 6 of 9 |
@@ -37,6 +39,8 @@ The original die outlines also accommodate repairs that meet the 2× project cei
 | 256 × 32 | 306,244 | 1.802700× | 22 / 50 | 11.782 | 7.012 | +0.072 / +1.884 |
 
 Both have zero pins above 2×. Both passed routed-gate simulation, nine-corner setup and hold, detailed-routing DRC, Magic DRC, KLayout stream-out XOR and LVS. At 1 KiB, accepting the nominal antenna flags saves 5,443 µm² relative to the clean layout and costs 0.264 ns of typical period and 0.183 mW. The directory includes each routed DEF, its original antenna report and hashes for both routed netlists. Use the corresponding word count's SDC from the parent directory for replay. [2× layouts and measurements](./receiver-layouts/2x/)
+
+The smaller layouts also used less estimated power than registered ORRAM at every measured corner. Their savings ranged from 2.1% to 26.9% at 128 words and from 5.0% to 44.6% at 256 words. [Power by corner](./receiver-power.csv)
 
 ### Downloading the verified macro views
 
@@ -177,6 +181,8 @@ The separate siPath signoff used the producer SDC and the same Netgen LVS check 
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
 | 128 × 32 | 0 | Match | 0 | 9,541 | 8,426 | 393 |
 | 256 × 32 | 0 | Match | 0 | 19,609 | 16,903 | 787 |
+
+Under the common comparison SDC at nominal RC and typical silicon, OpenSTA reported 8,848 slew and 8,208 capacitance flags for the clean 128-word DFFRAM, and 13,151 and 8,228 for registered ORRAM. At 256 words the counts were 17,702 and 16,421 for DFFRAM, and 29,570 and 16,441 for ORRAM. The two flows use different constraints. The common comparison SDC has no explicit maximum fanout. [Corner-by-corner electrical counts](./receiver-power.csv) · [Common SDC](./dual_port.sdc)
 
 ### Moving existing diodes at fixed area
 
