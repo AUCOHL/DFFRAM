@@ -28,6 +28,7 @@ support/
 *.log
 *.cvcrc
 *.xz
+!benchmarks/orram/receiver-layouts/*-views.tar.xz
 venv/
 /products_path
 /products

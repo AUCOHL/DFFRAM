@@ -27,6 +27,38 @@ At 128 words registered ORRAM has the shorter setup period in the three fast-sil
 
 Both DFFRAM sizes passed latch and flip-flop RTL, mapped-gate and exact routed-gate simulation. The directed test exercised every address on both ports. The 512-cycle workload checked 896 reads and issued 128 masked writes per size. Both reopened layouts were fully routed with zero routing DRC violations. Magic GDS DRC, KLayout stream-out XOR and Netgen LVS each returned zero errors or differences. [Dimensions, PPA, verification and view hashes](./receiver-diodes.csv) · [All extracted corners](./receiver-diodes-corners.csv) · [Every flagged antenna rule](./receiver-diodes-rules.csv)
 
+### Smaller layouts within the 2× ceiling
+
+The original die outlines also accommodate repairs that meet the 2× project ceiling. The 128-word layout pairs mux diodes with receivers and uses six wire jumps. The 256-word layout keeps the baseline cell placement and retains the wire changes that reduce violations on each net.
+
+| Words × bits | Die area (µm²) | Worst ratio / limit | Nominal violating nets / pins | TT period (ns) | TT power (mW) | Worst setup / hold slack at 16.5 ns (ns) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 128 × 32 | 149,611 | 1.907425× | 22 / 36 | 11.131 | 3.883 | +0.800 / +1.608 |
+| 256 × 32 | 306,244 | 1.802700× | 22 / 50 | 11.782 | 7.012 | +0.072 / +1.884 |
+
+Both have zero pins above 2×. Both passed routed-gate simulation, nine-corner setup and hold, detailed-routing DRC, Magic DRC, KLayout stream-out XOR and LVS. At 1 KiB, accepting the nominal antenna flags saves 5,443 µm² relative to the clean layout and costs 0.264 ns of typical period and 0.183 mW. The directory includes each routed DEF, its original antenna report and hashes for both routed netlists. Use the corresponding word count's SDC from the parent directory for replay. [2× layouts and measurements](./receiver-layouts/2x/)
+
+### Downloading the verified macro views
+
+The two archives below contain the layouts with **zero nominal antenna violations**. Each includes the final GDS, abstract LEF, routed DEF, gate and powered gate Verilog, SDC, extracted SPICE, three SPEFs, nine Liberty files and nine SDF files. Each archive includes a manifest and SHA-256 checksums. The GDS, LEF, DEF, both netlists and every Liberty model agree on the interface and the layout views agree on the die outline. The siPath electrical findings below apply to both archives. [128 × 32 views, 512 B](./receiver-layouts/RAM128_1RW1R-views.tar.xz) · [256 × 32 views, 1 KiB](./receiver-layouts/RAM256_1RW1R-views.tar.xz)
+
+For example, unpack and check the 1 KiB macro from the repository root.
+
+```sh
+tar -xf benchmarks/orram/receiver-layouts/RAM256_1RW1R-views.tar.xz
+(cd RAM256_1RW1R && sha256sum -c SHA256SUMS)
+```
+
+For a parent using nominal RC and typical silicon, load `lef/RAM256_1RW1R.lef` and `lib/nom_tt_025C_1v80/RAM256_1RW1R__nom_tt_025C_1v80.lib` from that directory. Each of the 18 Liberty models was linked in a parent with the matching LEF. Address setup paths and clock-to-output paths were checked for both ports.
+
+For gate-level delay annotation use the corresponding `nl/` and `sdf/<corner>/` files with the SKY130 HD cell library. At every corner OpenSTA annotated all **47,036 / 94,355 interconnect delays** and all **15,036 / 30,078 timing checks** at 128 / 256 words. Cell-delay coverage was 20,169 of 37,065 and 40,613 of 74,405. Every residual cell-delay arc in the nominal readback was the tristate enable-to-output path `TE_B → Z`. The routed functional regressions used the gate netlists with functional cell models. [SDF readback test](../../verification/check_sdf.tcl) · [Timing-view regeneration](./timing_views.sh)
+
+The converter below lets existing DFFRAM users read the dot-delimited OpenSTA SDFs from the #206 package. DFFRAM's flattened instance names contain literal dots. The converter changes hierarchy separators and preserves escaped instance names and delay values. All 72 converted SDFs from the eight #206 configurations passed the interconnect and timing-check readback. The native writer in this branch emits the slash-delimited form directly. [Converter](../../scripts/python/opensta_sdf.py) · [Compiler timing step](../../librelane_plugin_dffram/scripts/sta_post_pnr.tcl)
+
+```sh
+python3 scripts/python/opensta_sdf.py "$original_sdf" > macro-portable.sdf
+```
+
 ## ORRAM's placement and routing
 
 At OpenROAD revision `93e80ffb10`, ORRAM constructs the storage, read buses, decoders and buffers in regular rows and columns. Its generator inserts its configured fillers, calls global routing and runs TritonRoute with pin access and via generation. The generator has no explicit diode-insertion, antenna-jumper or antenna-repair call. All four SKY130 HD reference DEFs in this experiment contain zero `sky130_fd_sc_hd__diode_*` instances. [Generator command sequence](https://github.com/The-OpenROAD-Project/OpenROAD/blob/93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b/openroad/ram/src/ram.tcl#L575-L577) · [Router implementation](https://github.com/The-OpenROAD-Project/OpenROAD/blob/93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b/openroad/ram/src/ram.cpp#L2367-L2385) · [ORRAM paper, section 3](https://arxiv.org/html/2607.12244v1#S3)

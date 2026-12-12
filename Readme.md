@@ -76,6 +76,12 @@ read/write port (1RW) or an additional independent read port (1RW1R).
 The largest configurations are 2048 × 32 (8 KiB) for x32 and 2048 × 64
 (16 KiB) overall. [RAM configuration](./models/ram/config.yml)
 
+The #206 CI archive contains single-port 32 × 8, 32 × 16, 32 × 32,
+128 × 32, 256 × 8, 256 × 16 and 256 × 32 macros, plus a 32 × 32
+2R1W register file. The GDS, LEF, DEF, netlist and Liberty interfaces
+were checked for all eight configurations. The two routed 1RW1R
+benchmark macros are downloadable below. [Passing packaging run](https://github.com/AUCOHL/DFFRAM/actions/runs/48959808129) · [Upstream releases](https://github.com/AUCOHL/DFFRAM/releases)
+
 | 32-bit RAM (words × bits) | Capacity | 1RW GDS with matching data pins and LEF outline (2025.11.10) | Routed 1RW1R netlist and Liberty in this benchmark |
 | --- | ---: | :---: | :---: |
 | 8 × 32 | 32 B | — | — |
@@ -104,8 +110,8 @@ The benchmark publishes two banked 1RW1R gate netlists and nine
 extracted Liberty corners per size.
 [Routed gate netlists](./benchmarks/orram/verified-netlists) · [Liberty models](./benchmarks/orram/verified-timing)
 
-> The released 1RW1R design has an undriven second read port at 32 words
-> and above. This branch includes the wiring fix. Both ports passed
+> The 2025.11.10 1RW1R RTL had an undriven second read port at 32 words
+> and above. Main includes the wiring fix from #194 through #206. Both ports passed
 > functional simulation on the 128 × 32 and 256 × 32 SKY130 HD RTL and
 > synthesized gate netlists. Both banked routed latch netlists passed the
 > directed and workload tests with zero detailed-router violations. [Release issue](https://github.com/AUCOHL/DFFRAM/issues/198) ·
@@ -164,7 +170,13 @@ antenna violations at both sizes. The worst measured ratios relative to the
 applicable limit were 0.993325× at 128 × 32 and 0.963× at 256 × 32.
 The repaired 1 KiB layout occupies 311,686 µm² and measured 11.519 ns and
 6.829 mW at the typical corner. Both routed gate netlists passed the directed
-and workload tests. [Routed layouts, PPA, verification and repair commands](./benchmarks/orram/receiver-diodes.md)
+and workload tests. Download the matching GDS, LEF, gate netlists, Liberty,
+SDF and extracted parasitics for either macro. [512 B views](./benchmarks/orram/receiver-layouts/RAM128_1RW1R-views.tar.xz) · [1 KiB views](./benchmarks/orram/receiver-layouts/RAM256_1RW1R-views.tar.xz) · [PPA, verification and repair commands](./benchmarks/orram/receiver-diodes.md)
+
+Smaller layouts meet a 2× project antenna ceiling while retaining nominal
+flags. Their largest ratios are 1.907425× at 128 × 32 and 1.802700× at
+256 × 32. Both pass extracted setup and hold at 16.5 ns in all nine corners.
+[Area, period and power trade-offs](./benchmarks/orram/receiver-diodes.md#smaller-layouts-within-the-2-ceiling)
 
 In SKY130 HD gate simulation at both depths, native ORRAM's automatic
 latch selection at column mux 1 failed to retain data at an independent
