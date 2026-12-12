@@ -50,6 +50,7 @@ class Placer:
         pack_control_columns=False,
         balance_mux_rows=False,
         word_rows=None,
+        receiver_diode_map=None,
     ):
         # Initialize Database
         self.ord_tech = Tech()
@@ -125,7 +126,9 @@ class Placer:
         if register_file:
             self.hierarchy = DFFRF(self.instances)
         elif word_rows:
-            self.hierarchy = WordRows(self.instances, word_count, word_rows)
+            self.hierarchy = WordRows(
+                self.instances, word_count, word_rows, receiver_diode_map
+            )
         else:
             self.hierarchy = data.create_hierarchy(
                 self.instances, word_count, pack_control_columns, balance_mux_rows
@@ -222,6 +225,7 @@ def check_readable(file):
 @click.option("--pack-control-columns", is_flag=True)
 @click.option("--balance-mux-rows", is_flag=True)
 @click.option("--word-rows", type=click.Choice(["edge", "byte", "paired", "columns"]))
+@click.option("--receiver-diode-map", type=click.Path(exists=True, dir_okay=False))
 @click.option(
     "-r",
     "--represent",
@@ -254,6 +258,7 @@ def cli(
     pack_control_columns,
     balance_mux_rows,
     word_rows,
+    receiver_diode_map,
 ):
     pdk, scl, blocks = building_blocks.split(":")
     platform_tech_file = os.path.join(".", "platforms", pdk, scl, "tech.yml")
@@ -300,6 +305,7 @@ def cli(
         pack_control_columns,
         balance_mux_rows,
         word_rows,
+        receiver_diode_map,
     )
 
     if represent is not None:

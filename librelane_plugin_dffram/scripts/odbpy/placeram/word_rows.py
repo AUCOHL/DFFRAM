@@ -2,6 +2,7 @@
 import re
 from collections import defaultdict
 
+from .antenna import receiver_diodes
 from .data import Word
 from .placeable import DataError, Placeable
 from .row import Row
@@ -39,8 +40,9 @@ def control_column(cell, byte_count):
 class WordRows(Placeable):
     """Place whole words on rows and keep each control within its bank."""
 
-    def __init__(self, instances, word_count, layout):
+    def __init__(self, instances, word_count, layout, receiver_diode_map=None):
         self.layout = layout
+        self.receiver_diode_map = receiver_diode_map
         words = defaultdict(list)
         control = []
         for inst in instances:
@@ -127,17 +129,35 @@ class WordRows(Placeable):
         rows = row_list[start_row : start_row + count // 8 * 9]
         word_rows = [i // 8 * 9 + i % 8 + (i % 8 >= 4) for i in range(count)]
         byte_count = len(self.words[0].bytes)
+        companions, assigned = {}, set()
+        if self.receiver_diode_map:
+            controls = [cell for cells in self.controls.values() for cell in cells]
+            companions, assigned = receiver_diodes(controls, self.receiver_diode_map)
         groups = defaultdict(list)
         for first, end, cells in self.control_groups():
             bank_rows = rows[first // 8 * 9 : end // 8 * 9]
             for cell in cells:
+                if cell.getName() in assigned:
+                    continue
                 key = control_column(cell, byte_count)
                 eligible = bank_rows if key[0] == "word" else bank_rows[4::9]
                 groups[key].append((cell, eligible))
 
         def place_controls(key):
             for cell, eligible in groups[key]:
-                min(eligible, key=lambda row: row.width).place(cell)
+                row = min(eligible, key=lambda row: row.width)
+                diodes = companions.pop(cell.getName(), ())
+                if diodes:
+                    middle = (len(diodes) + 1) // 2
+                    cluster = [*diodes[:middle], cell, *diodes[middle:]]
+                    width = sum(inst.getMaster().getWidth() for inst in cluster)
+                    fits_between_taps = width <= row.tap_distance
+                    if fits_between_taps:
+                        row.tap(width)
+                    for inst in cluster:
+                        row.place(inst, ignore_tap=fits_between_taps)
+                else:
+                    row.place(cell)
 
         for byte in range(byte_count):
             for bit in range(8):
@@ -154,6 +174,8 @@ class WordRows(Placeable):
         for word, index in zip(self.words, word_rows):
             word.place_controls(rows[index])
         place_controls(("word", 0))
+        if companions:
+            raise DataError(f"Unplaced antenna receivers: {', '.join(companions)}")
         return start_row + len(rows)
 
     def place(self, row_list, start_row=0):

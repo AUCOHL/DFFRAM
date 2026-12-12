@@ -44,7 +44,7 @@ for RC in nom min max; do
     for PVT in tt_025C_1v80 ss_100C_1v60 ff_n40C_1v95; do
         export PVT
         unset ACTIVITY_VCD TRISTATE_ACTIVITY
-        if [ "$RC" = nom ] && [ "$PVT" = tt_025C_1v80 ]; then
+        if [ "${POWER_ALL_CORNERS:-0}" = 1 ] || { [ "$RC" = nom ] && [ "$PVT" = tt_025C_1v80 ]; }; then
             ACTIVITY_VCD=$PWD/activity.vcd
             TRISTATE_ACTIVITY=$PWD/drivers.tsv
             export ACTIVITY_VCD TRISTATE_ACTIVITY

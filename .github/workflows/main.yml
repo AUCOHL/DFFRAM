@@ -106,6 +106,18 @@ jobs:
           "
           echo "extra-substituters = https://nix-cache.fossi-foundation.org" | sudo tee -a /etc/nix/nix.conf
           echo "extra-trusted-public-keys = nix-cache.fossi-foundation.org:3+K59iFwXqKsL7BNu6Guy0v+uTlwsxYQxjspXzqLYQs=" | sudo tee -a /etc/nix/nix.conf
+      - name: Fetch the compiler's pinned SKY130 PDK
+        run: |
+          nix develop --command bash -eu -c '
+            revision="$(python3 -c "from librelane.common import get_opdks_rev; print(get_opdks_rev())")"
+            for delay in 0 5 15; do
+              sleep "$delay"
+              if ciel fetch --pdk sky130 -l default -l sky130_fd_sc_hd "$revision"; then
+                exit 0
+              fi
+            done
+            exit 1
+          '
       - name: Run
         run: |
           building_blocks=ram
@@ -126,6 +138,21 @@ jobs:
           "
 
           echo "PRODUCTS_PATH=products/$top" >> "$GITHUB_ENV"
+      - name: Read the hardened gate delays back in OpenSTA
+        run: |
+          export TOP="${PRODUCTS_PATH##*/}"
+          export NETLIST="$PWD/$PRODUCTS_PATH/nl/$TOP.nl.v"
+          pdk_root="$(jq -er .PDK_ROOT build/*/"$TOP"/runs/*/resolved.json)"
+          export CELL_LIB_DIR="$pdk_root/sky130A/libs.ref/sky130_fd_sc_hd/lib"
+          nix develop --command bash -eu -c '
+            for model in "$PRODUCTS_PATH"/lib/*/*.lib; do
+              corner="$(basename "$(dirname "$model")")"
+              export SDF="$PRODUCTS_PATH/sdf/$corner/${TOP}__${corner}.sdf"
+              export LIBERTY="$CELL_LIB_DIR/sky130_fd_sc_hd__${corner#*_}.lib"
+              test -s "$SDF"
+              sta -no_splash -exit verification/check_sdf.tcl
+            done
+          '
       - name: Simulate x32 RTL, routed single-port gates and synthesized dual-port gates
         if: matrix.width == '32' && matrix.variant == 'DEFAULT'
         env:
@@ -151,6 +178,19 @@ jobs:
           make -C verification gate-level VARIANT=1RW1R GATE_NETLIST="$PWD/products/$dual/nl/$dual.nl.v"
           INPUT_ODB="$PWD/products/$dual/odb/$dual.odb" BITS=32 COLUMN_LAYOUT=1 \
             nix develop --command openroad -no_init -exit verification/check_word_rows.tcl
+      - name: Verify receiver-directed diode placement and gates
+        if: matrix.count == '128' && matrix.width == '32' && matrix.variant == 'DEFAULT'
+        run: |
+          top=RAM128_1RW1R
+          PDK_ROOT="$(jq -er .PDK_ROOT build/*/RAM128/runs/*/resolved.json)"
+          export PDK_ROOT
+          nix develop --command ./dffram.py 128x32 --manual-pdk --pdk-root "$PDK_ROOT" \
+            -p sky130A -s sky130_fd_sc_hd -v 1RW1R --latch --banked-dual-read \
+            --receiver-diode-map verification/tests/receiver_diodes.csv \
+            --to OpenROAD.GeneratePDN --run-tag receiver-diodes
+          INPUT_ODB="$PWD/products/$top/odb/$top.odb" RECEIVER_MAP="$PWD/verification/tests/receiver_diodes.csv" nix develop --command \
+            openroad -no_init -exit verification/check_receiver_diodes.tcl
+          make -C verification gate-level WORDS=128 VARIANT=1RW1R GATE_NETLIST="$PWD/products/$top/nl/$top.nl.v"
       - name: Verify word-row placement
         if: matrix.count == '32' && matrix.width == '32' && matrix.variant == 'DEFAULT'
         run: |

@@ -31,7 +31,7 @@ class DFFRAMFlow(SequentialFlow):
         Odb.ReportWireLength,
         Checker.WireLength,
         OpenROAD.RCX,
-        OpenROAD.STAPostPNR,
+        DFFRAM.STAPostPNR,
         OpenROAD.IRDropReport,
         Magic.StreamOut,
         Magic.WriteLEF,

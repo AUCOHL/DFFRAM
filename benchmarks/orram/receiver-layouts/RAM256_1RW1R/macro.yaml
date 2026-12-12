@@ -1,0 +1,22 @@
+macros:
+  - lef: lef/RAM256_1RW1R.lef
+    gds: gds/RAM256_1RW1R.gds
+    cdl: spice/RAM256_1RW1R.spice
+    lib:
+      ff_min: lib/min_ff_n40C_1v95/RAM256_1RW1R__min_ff_n40C_1v95.lib
+      ff_nom: lib/nom_ff_n40C_1v95/RAM256_1RW1R__nom_ff_n40C_1v95.lib
+      ff_max: lib/max_ff_n40C_1v95/RAM256_1RW1R__max_ff_n40C_1v95.lib
+      ss_min: lib/min_ss_100C_1v60/RAM256_1RW1R__min_ss_100C_1v60.lib
+      ss_nom: lib/nom_ss_100C_1v60/RAM256_1RW1R__nom_ss_100C_1v60.lib
+      ss_max: lib/max_ss_100C_1v60/RAM256_1RW1R__max_ss_100C_1v60.lib
+      tt_min: lib/min_tt_025C_1v80/RAM256_1RW1R__min_tt_025C_1v80.lib
+      tt_nom: lib/nom_tt_025C_1v80/RAM256_1RW1R__nom_tt_025C_1v80.lib
+      tt_max: lib/max_tt_025C_1v80/RAM256_1RW1R__max_tt_025C_1v80.lib
+    supplies:
+      "^VPWR$": VDD
+      "^VGND$": VSS
+    signoff:
+      attempt: receiver-256x32
+      pass: false
+      failures:
+        - "drv: slew 19609, cap 16903, fanout 787 on standard cells"
