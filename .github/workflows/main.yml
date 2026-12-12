@@ -106,6 +106,18 @@ jobs:
           "
           echo "extra-substituters = https://nix-cache.fossi-foundation.org" | sudo tee -a /etc/nix/nix.conf
           echo "extra-trusted-public-keys = nix-cache.fossi-foundation.org:3+K59iFwXqKsL7BNu6Guy0v+uTlwsxYQxjspXzqLYQs=" | sudo tee -a /etc/nix/nix.conf
+      - name: Fetch the compiler's pinned SKY130 PDK
+        run: |
+          nix develop --command bash -eu -c '
+            revision="$(python3 -c "from librelane.common import get_opdks_rev; print(get_opdks_rev())")"
+            for delay in 0 5 15; do
+              sleep "$delay"
+              if ciel fetch --pdk sky130 -l default -l sky130_fd_sc_hd "$revision"; then
+                exit 0
+              fi
+            done
+            exit 1
+          '
       - name: Run
         run: |
           building_blocks=ram
