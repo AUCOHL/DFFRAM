@@ -512,18 +512,31 @@ module RAM128_1RW1R #( parameter    USE_LATCH=1,
     (* keep = "true" *)
     DIODE    DIODE_A0 [6:0]    (.DIODE(A0[6:0]));
 `endif
+`ifdef DFFRAM_BANKED_DUAL_READ
+    CLKBUF_4   A0BUF[6:0]           (.X(A0_buf),   .A(A0));
+`else
     CLKBUF_2   A0BUF[6:0]           (.X(A0_buf),   .A(A0));
+`endif
     CLKBUF_2   EN0BUF               (.X(EN0_buf),  .A(EN0));
     
 `ifndef NO_DIODES
     (* keep = "true" *)
     DIODE    DIODE_A1 [6:0]    (.DIODE(A1[6:0]));
 `endif
+`ifdef DFFRAM_BANKED_DUAL_READ
+    CLKBUF_4   A1BUF[6:0]           (.X(A1_buf),   .A(A1));
+`else
     CLKBUF_2   A1BUF[6:0]           (.X(A1_buf),   .A(A1));
+`endif
     CLKBUF_2   EN1BUF               (.X(EN1_buf),  .A(EN1));
 
+`ifdef DFFRAM_BANKED_DUAL_READ
+    BANK_DEC2x4 DEC0 (.EN(EN0_buf), .A(A0_buf[6:5]), .SEL(SEL0));
+    BANK_DEC2x4 DEC1 (.EN(EN1_buf), .A(A1_buf[6:5]), .SEL(SEL1));
+`else
     DEC2x4 DEC0 (.EN(EN0_buf), .A(A0_buf[6:5]), .SEL(SEL0));
     DEC2x4 DEC1 (.EN(EN1_buf), .A(A1_buf[6:5]), .SEL(SEL1));
+`endif
 
      generate
         genvar i;
@@ -598,8 +611,13 @@ module RAM256_1RW1R #(parameter USE_LATCH=1,
     wire [(WSIZE*8-1):0]     Do0_pre[1:0],
                              Do1_pre[1:0]; 
     // 1x2 DEC
+`ifdef DFFRAM_BANKED_DUAL_READ
+    BANK_DEC1x2 DEC0 (.EN(EN0), .A(A0[7]), .SEL(SEL0));
+    BANK_DEC1x2 DEC1 (.EN(EN1), .A(A1[7]), .SEL(SEL1));
+`else
     DEC1x2 DEC0 (.EN(EN0), .A(A0[7]), .SEL(SEL0));
     DEC1x2 DEC1 (.EN(EN1), .A(A1[7]), .SEL(SEL1));
+`endif
 
     generate
         genvar i;

@@ -83,8 +83,11 @@ dual-port verification target.
 make -C verification rtl-x32 WORDS=128 VARIANT=1RW1R BANKED_DUAL_READ=1 PDK_ROOT="$PDK_ROOT"
 ```
 
-The [dual-port benchmark](../benchmarks/orram/1rw1r.md) gives the
-128- and 256-word footprints, routing settings and verification status.
+The dual-port benchmark includes both routed netlists, nine-corner
+extracted timing, workload power and physical checks. For a siPath
+embedded child, use `sipath-dffram build` with `--variant 1RW1R
+--banked-dual-read`. The plugin reserves met5 for the parent.
+[Dual-port benchmarks](../benchmarks/orram/1rw1r.md) · [siPath plugin](https://github.com/shalan/sipath/pull/216)
 
 Use `-c KEY=VALUE` to override a LibreLane flow setting. For example,
 `-c DRT_THREADS=4` runs detailed routing with four threads. You can repeat

@@ -7,6 +7,10 @@ read_lef $libdir/techlef/${scl}__nom.tlef
 read_lef $libdir/lef/$scl.lef
 read_def $::env(PLACED_DEF)
 read_sdc $::env(SDC)
+if {[info exists ::env(ROUTE_MAX_LAYER)]} {
+    set top $::env(ROUTE_MAX_LAYER)
+    set_routing_layers -signal met1-$top -clock met1-$top
+}
 check_placement -verbose
 global_route -congestion_iterations 50 -verbose
 write_guides route.guide
@@ -20,3 +24,4 @@ write_def ram.def
 write_verilog ram.v
 if {!$connected || $violations != 0} { error "Detailed routing did not close" }
 write_abstract_lef ram.lef
+file copy -force $::env(SDC) ram.sdc

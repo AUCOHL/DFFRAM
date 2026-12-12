@@ -1,158 +1,180 @@
-# SKY130 HD 1RW1R benchmarks
+# SKY130 HD 1RW1R benchmarks with 32-bit words
 
-Updated 12 December 2026. Both macros have 32-bit words, four byte-write
-enables, one read/write port and an independent read port. 128 words store
-512 bytes and 256 words store 1 KiB. DFFRAM samples both read outputs on
-the rising edge. The disabled port reads zero.
+Updated 12 December 2026. These are post-layout measurements of 512-byte
+(128 × 32) and 1 KiB (256 × 32) macros. Both DFFRAM ports return the
+word sampled on the rising edge. Each port has an independent enable
+and port 0 has four byte write enables. The primary ORRAM comparison
+includes the same registered-read interface in the routed macro.
 
-## Banked dual-read layout
+## Routed power, performance and area
 
-`--banked-dual-read` shares each port's output registers across 32 words.
-It holds inactive write-data buses constant, gates the write clock by slice
-and word, and drives each word's two read selects independently. Four
-eight-word slices share each pair of 32-bit read buses. In the column
-layout, a row between words 3 and 4 of each eight-word slice holds the
-shared circuits. The placer aligns their inputs with the storage bits
-and keeps word-wide controls beside the word drivers.
+| Words × bits | Macro | Area, µm² | Bits/mm² | TT setup period, ns | Worst setup period, ns | Worst hold slack at 16.5 ns, ns | TT power, mW |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 128 × 32 | DFFRAM banked | 149,611 | 27,378 | 11.185 | 15.038 | +1.532 | 3.858 |
+| 128 × 32 | ORRAM registered | 185,265 | 22,109 | 11.875 | 19.635 | −0.612 | 4.264 |
+| 128 × 32 | ORRAM native, async | 179,735 | 22,789 | 16.092 | 23.355 | +0.335 | 3.893 |
+| 256 × 32 | DFFRAM banked | 306,244 | 26,750 | 11.736 | 16.224 | +1.858 | 7.017 |
+| 256 × 32 | ORRAM registered | 365,513 | 22,412 | 17.774 | 30.758 | −1.498 | 8.449 |
+| 256 × 32 | ORRAM native, async | 359,933 | 22,760 | 22.363 | 34.262 | −0.049 | 7.999 |
 
-| Words × bits | Full die, µm | Die area, µm² | Bits/mm² | Global overflow | Global wirelength, µm | Latch / DFF RTL | Placement / placed-gate test | Detailed route |
-| --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
-| 128 × 32 | 376.74 × 397.12 | 149,611 | 27,378 | 0 | 585,389 | Pass / pass | Pass / pass | Connected, 0 violations |
-| 256 × 32 | 388.24 × 788.80 | 306,244 | 26,750 | 0 | 1,245,401 | Pass / pass | Pass / pass | In progress |
+Area is the full routed LEF outline, including halo and interface cells.
+Density is stored bits divided by this area. Power is the estimated total
+for the same checked 512-cycle workload at a 16.5 ns clock. The setup period
+comes from changing the propagated clock while keeping the I/O delays fixed.
+Each worst-case column takes its own worst value across nine PVT/RC combinations.
+A negative hold slack persists independently of the setup-limited period.
+[Per-design power, area, verification and view hashes](./1rw1r-results.csv) · [All extracted timing corners](./1rw1r-timing.csv)
 
-The wirelengths above come from global routing in OpenROAD `93e80ffb10`.
-The production CLI reproduced the measured post-PDN DEF and netlist
-byte-for-byte at both sizes. The 128-word routed abstract confirms the
-dimensions. Its saved database passed an independent routing DRC and
-connectivity check. Both tests on the routed netlist passed. The separate
-antenna check found 38 nets and 58 pins. Detailed routing continues at 256 words.
+At 128 × 32 DFFRAM uses **19.2% less die area** and **9.5% less workload power**, with a **5.8% shorter typical setup-limited period** than registered ORRAM. At 256 × 32 DFFRAM uses **16.2% less die area** and **16.9% less workload power**, with a **34.0% shorter typical setup-limited period** than registered ORRAM.
 
-## Placement and verification
+The 128-word DFFRAM gate-enable path uses half a cycle. The registered ORRAM read path uses a full cycle. A single fixed-period setup slack therefore ranks them differently from the measured period sweep. [Timing path and sweep](./sta_from_spef.tcl)
 
-The byte-local placer keeps one logical word per physical row and places
-the second port's enable buffers and tie cells beside their byte. The
-compact circuit inverts data once per bit in each 32-word bank. Two small
-inverting tristates restore its polarity on the two independent read buses.
-Both options are experimental. [Placer](../../librelane_plugin_dffram/scripts/odbpy/placeram/word_rows.py)
+## Verification
 
-| Macro | Hierarchical die, µm | Byte-local compact die, µm | Compact bits/mm² | Global overflow, hierarchical → compact | Compact RTL, latch / DFF | Compact post-global gates |
-| --- | ---: | ---: | ---: | ---: | --- | --- |
-| 128 × 32 | 608.58 × 530.40 | 477.48 × 353.60 | 24,260 | 757 → 0 | Pass / pass | Pass |
-| 256 × 32 | 1,220.38 × 544.00 | 479.78 × 701.76 | 24,331 | 2,610 → 55 | Pass / pass | Pass |
+| Words × bits | Macro | Routed-gate simulation | All nets routed | Router / reopened DRC | Magic DRC / KLayout XOR / LVS errors | Antenna nets / pins |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| 128 × 32 | DFFRAM banked | Directed + workload | Pass | 0 / 0 | 0 / 0 / 0 | 28 / 45 |
+| 128 × 32 | ORRAM registered | Directed + workload | Pass | 0 / 0 | — | 2 / 2 |
+| 128 × 32 | ORRAM native, async | Workload | Pass | 0 / 0 | — | 3 / 3 |
+| 256 × 32 | DFFRAM banked | Directed + workload | Pass | 0 / 0 | In progress | 89 / 123 |
+| 256 × 32 | ORRAM registered | Directed + workload | Pass | 0 / 0 | — | 6 / 6 |
+| 256 × 32 | ORRAM native, async | Workload | Pass | 0 / 0 | — | 10 / 14 |
 
-These figures use the full macro outline at global routing, including the
-halo. Both layouts use the same SKY130 HD library, latch storage and four
-byte write enables. LibreLane 2.4.2 used met1–met5, global routing adjustment
-zero and the corrected dual-read design from PR #194. The global-overflow
-column sums overflow across the routing grid. At 128 words the first detailed
-routing iteration reported 62,872 markers for the compact placement and
-97,340 for the hierarchical placement. The banked layout above used the
-same halo and completed the 128-word detailed route.
+For DFFRAM the structural latch **and** flip-flop RTL passed at both sizes.
+OpenROAD checked the legality of the placed SKY130 latch implementation,
+the exact word rows and all 32 storage bits in each word. The placed and
+final routed latch netlists passed the same directed regression. It visits
+every address, checks all four enable combinations and byte masks during a
+peer read, and changes each address bit between clock edges. The power test
+then initializes every word and checks 896 reads during 512 measured cycles
+with 128 masked writes. Read data on port 0 during a write and same-address
+read/write collisions are outside this comparison. The directed simulation
+uses unit-delay functional cells. Timing is measured separately using
+extracted parasitics. [Directed regression](../../verification/tests/dual_port_reads.v) · [Activity regression](./dual_port_activity.v)
 
-The directed RTL regression writes and reads every address on both ports,
-checks all four combinations of enables, applies all 16 byte masks during
-peer reads, and changes each address bit between clock edges. Synthesized
-and post-global latch gates passed both sizes on the hierarchical baseline.
-The repository's earlier routed single-port checks are documented separately.
-[Dual-port testbench](../../verification/tests/dual_port_reads.v) · [Single-port physical checks](./x32.md#physical-checks)
+The independent routing DRC reopens the saved OpenDB. Magic DRC runs on
+the streamed layout, KLayout XOR compares the two independently streamed
+GDS layouts, and Netgen compares the extracted layout with power-aware
+gate Verilog. Antenna is a separate process check. The CSV includes its
+pin counts as well as the net counts. The compressed files contain the
+exact DFFRAM routed netlists used in simulation and STA.
+[128 × 32 routed Verilog](./verified-netlists/RAM128_1RW1R.v.gz) · [256 × 32 routed Verilog](./verified-netlists/RAM256_1RW1R.v.gz)
+
+The reported DFFRAM routes allowed met1–met5. The 128-word implementation used met1–met4. The 256-word implementation used 37 µm of met5 across two segments. A separate met4-constrained route is in progress for siPath, which reserves met5 for an embedded macro’s parent. [siPath plugin and embedded routing limit](https://github.com/shalan/sipath/pull/216)
+
+## What changed in DFFRAM
+
+The released hierarchical placer left 757 global overflow units at 128
+words and 2,610 at 256. With the corrected dual-read circuit, the compact
+byte-local placement brought those counts to zero and 55. Its respective
+post-placement footprints were 477.48 × 353.60 µm and 479.78 × 701.76 µm.
+Those early trials established the congestion baseline. The table above
+uses the later banked layouts after detailed routing. [Credited port-wiring fix](https://github.com/AUCOHL/DFFRAM/pull/194)
+
+`--banked-dual-read` shares a pair of read-register banks across 32
+words. Each storage bit drives the two read buses through small inverting
+tristates. A bank only toggles byte-write data when that byte is written.
+The placer aligns shared circuits with their storage bit columns and
+puts a control row between words 3 and 4 of every eight-word slice.
+At 128 words, extracted STA identified the high-address decoder feeding
+the word-clock gate as the limiting path. Stronger bank-select gates
+and address buffers changed the typical setup-limited period from
+12.255 to 11.185 ns at the same footprint. The earlier banked results
+are included in the CSV for comparison.
+
+| Words × bits | Hierarchical die, µm | Compact byte-local die, µm | Global overflow, hierarchical / compact / banked |
+| --- | --- | --- | ---: |
+| 128 × 32 | 608.58 × 530.40 | 477.48 × 353.60 | 757 / 0 / 0 |
+| 256 × 32 | 1,220.38 × 544.00 | 479.78 × 701.76 | 2,610 / 55 / 0 |
+
+At 128 words the first detailed-routing pass on the hierarchical layout
+reported 97,340 markers. The compact layout started at 62,872. The
+banked circuits reached zero at both depths. To reproduce the compact
+baseline, replace `--banked-dual-read` with `--word-rows byte
+--compact-read-drivers` in the producer command. [Placer](../../librelane_plugin_dffram/scripts/odbpy/placeram/word_rows.py) · [Earlier banked implementation](https://github.com/shalan/DFFRAM/commit/b2b2ef7178937311fa031d15325fb852c27bd071)
 
 ## ORRAM reference
 
-The paper reports full-macro bit density for 64-bit words. It does not
-publish timing or power for these dual-port configurations. We generated
-a fresh ORRAM with OpenROAD `93e80ffb10`, one read/write port, one
-dedicated read port, eight-bit masking and column mux 1.
-[Paper, Table 1](https://arxiv.org/html/2607.12244v1#S4) · [Native generator](https://github.com/The-OpenROAD-Project/OpenROAD/tree/93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b/openroad/ram)
+ORRAM is open source in OpenROAD. The paper emphasizes full-macro bit
+density, uses 64-bit words for its own capacity sweep, and gives no timing
+or power values for these x32 dual-port cases. We generated both depths
+from the native source with one read/write port, one dedicated read port,
+eight-bit masking, latch storage and column mux 1.
+[Paper, Section IV](https://arxiv.org/html/2607.12244v1#S4) · [Pinned ORRAM source](https://github.com/The-OpenROAD-Project/OpenROAD/tree/93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b/openroad/ram)
 
-At 128 × 32 the automatic latch choice produced a 508.30 × 353.60 µm
-macro with zero router violations. The gate simulation failed. On the
-first masked write the other address should have returned `c11ad33b`;
-both read ports returned the current input `f7358c98`. The generated
-netlist drove the active-low `GATE_N` of `dlxtn_1` from the gated clock.
-That clock stays low in unselected words, leaving their latches transparent.
-Selecting the positive-transparent `dlxtp_1` through `-storage_cell`
-corrected the 128-word routed reference. Mux ratios 2 and 4 with the same
-latch also produced smaller outlines, but their placed gate netlists returned
-unknown bits on the independent read port at both depths. Mux 1 passed
-the 128-word test.
-[Generator storage and clock wiring](https://github.com/The-OpenROAD-Project/OpenROAD/blob/93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b/openroad/ram/src/ram.cpp#L151)
+The automatic SKY130 latch selection failed gate simulation at 128 words.
+On a masked write the peer address should have returned `c11ad33b`.
+Both ports returned the current input `f7358c98`. The inactive word
+clock stays low, leaving the generator's active-low `dlxtn_1` transparent.
+Selecting `-storage_cell sky130_fd_sc_hd__dlxtp_1` restored retention.
+At both depths the smaller mux-2 and mux-4 implementations with this
+latch returned unknown data on the independent read port of the placed
+gate netlist. The mux-1 routed netlists passed the checked workload at both sizes.
+[Native storage and clock connections](https://github.com/The-OpenROAD-Project/OpenROAD/blob/93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b/openroad/ram/src/ram.cpp#L151)
 
-Native ORRAM reads combinationally and has no per-port enable. A second
-reference adds physical output registers, enable gating and write masking
-so both generators can be compared at the same read latency. The benchmark
-workload initializes every word before measuring 512 cycles with both ports
-enabled, 128 masked writes and 896 reads. Every measured read is checked
-against a reference array. [Activity bench](./dual_port_activity.v) · [Common timing constraints](./dual_port.sdc)
+Native ORRAM has combinational reads and no port enables. For the
+registered comparison, four additional physical rows contain 64 output
+flip-flops, independent enables, write masking, clock buffers and well
+taps. Placement, power routing, detailed routing, RC extraction and gate
+verification all include those cells. The unmodified-interface ORRAM rows
+above show the impact of this interface choice. [Registered construction](./registered_orram.tcl)
 
-| 128 × 32 routed macro | Bits/mm² | Router violations | Routed gate verification | Typical setup / hold slack at 16.5 ns | Typical setup-limited period | Typical power |
-| --- | ---: | ---: | --- | ---: | ---: | ---: |
-| DFFRAM, banked 1RW1R | 27,378 | 0 | Directed + 512 cycles | +2.125 / +2.267 ns | 12.255 ns | 3.855 mW |
-| ORRAM, registered outputs and independent enables | 22,109 | 0 | Directed + 512 cycles | +4.625 / +0.166 ns | 11.875 ns | 4.264 mW |
-| Native ORRAM, asynchronous reads | 22,789 | 0 | 512 cycles | +0.414 / +0.908 ns | 16.092 ns | 3.893 mW |
+## Measurement and reproduction
 
-At 128 words DFFRAM uses 19.2% less area and 9.6% less estimated power
-than the registered ORRAM. The ORRAM setup-limited period is 0.380 ns
-shorter at the typical corner. DFFRAM has 2.101 ns more hold slack at
-the 16.5 ns target. The setup-period search keeps both I/O delays fixed
-and checks slack after changing the clock at each step. [Clock sweep](./setup_period.tcl)
+OpenROAD `93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b` routed all
+compared macros and extracted nominal, minimum and maximum RC with OpenRCX.
+The SKY130A open_pdks revision is `8afc8346a57fe1ab7934ba5a6056ea8b43078e71`.
+Each RC model was combined with TT (25 °C, 1.80 V), SS (100 °C, 1.60 V)
+and FF (−40 °C, 1.95 V). STA used a 0.25 ns uncertainty, 0.15 ns input
+clock transition, fixed 3.3 ns input/output delays, an inv-2 input driver
+and a 33.4 fF output load. Power uses typical PVT and nominal RC.
+[Common SDC](./dual_port.sdc) · [Clock sweep](./setup_period.tcl)
 
-The registered reference includes four physical standard-cell rows for
-the two output banks, enable gates, clock buffers and well taps. Both
-measurements use OpenRCX nominal SPEF, SKY130 HD typical Liberty at 1.80 V
-and 25 °C, a 16.5 ns propagated clock, 0.25 ns uncertainty, fixed 3.3 ns
-I/O delays and a 33.4 fF output load. Each read bus charges once per
-observed transition. The power script attributes the event to the enabled
-tristate output and preserves the resolved VCD activity on receiver pins.
-It reports both the raw OpenSTA estimate and the estimate with this
-attribution. These are zero-delay workload estimates.
-[Registered ORRAM construction](./registered_orram.tcl) · [Power measurement](./measure_dual.sh) · [Tristate accounting](./tristate_activity.py)
+Power uses a zero-delay functional VCD with both ports active. A resolved
+tristate bus transition charges its capacitance once. The measurement assigns
+each observed transition to its enabled output driver and preserves bus
+activity on receivers. The script records both the raw OpenSTA result and the
+per-driver estimate. The table uses the latter. Switching glitches from
+back-annotated delays and silicon measurements are outside this estimate.
+[Power measurement](./measure_dual.sh) · [Per-driver accounting](./tristate_activity.py)
 
-## Reproduce the compact layout and RTL check
-
-```sh
-./dffram.py --manual-pdk --pdk-root "$PDK_ROOT" -p sky130A -s sky130_fd_sc_hd \
-  --latch -v 1RW1R --word-rows byte --compact-read-drivers \
-  -c RT_MAX_LAYER=met5 -c GRT_ADJUSTMENT=0 --to OpenROAD.GlobalRouting 128x32
-make -C verification rtl-x32 VARIANT=1RW1R WORDS=128 USE_LATCH=1 \
-  X32_RTL_FLAGS=-DDFFRAM_COMPACT_READ PDK_ROOT="$PDK_ROOT"
-```
-
-Use `256x32` and `WORDS=256` for 1 KiB, and `USE_LATCH=0` for flip-flop
-RTL. To simulate a specific exported netlist use `make -C verification
-gate-level` with `VARIANT=1RW1R`, `WORDS`, `PDK_ROOT` and the absolute
-`GATE_NETLIST` path.
-
-## Reproduce the banked comparison
-
-Use the same open_pdks SKY130A revision
-`8afc8346a57fe1ab7934ba5a6056ea8b43078e71` for both generators. Run
-the DFFRAM CLI with LibreLane 2.4.2 and use OpenROAD `93e80ffb10`
-for the common router, extraction and timing analysis. The following
-commands write the measured files under `$PWD/compare`.
+Set `PDK_ROOT` to the directory containing `sky130A`. Use LibreLane
+2.4.2 for the DFFRAM placement. Use the pinned OpenROAD above for routing,
+independent routing checks and measurement. The measured compiler image
+is `ghcr.io/librelane/librelane@sha256:009feda0c9c40236e138edf85acaa79270e500352d21c950203489ed9a8c205d`.
+The common OpenROAD image on arm64 is
+`ghcr.io/shalan/sipath-tools@sha256:e4642a8bc01181582a44b0fc7de4622b51e4811a8c7f80c2df59d1900422ea31`.
 
 ```sh
 repo=$PWD
 export WORDS=128
 top=RAM${WORDS}_1RW1R
+out=$repo/compare-$WORDS
+for style in 1 0; do
+    make -C verification rtl-x32 VARIANT=1RW1R BANKED_DUAL_READ=1 WORDS="$WORDS" USE_LATCH="$style"
+done
 ./dffram.py --manual-pdk --pdk-root "$PDK_ROOT" -p sky130A -s sky130_fd_sc_hd \
-    -v 1RW1R --latch --banked-dual-read --to OpenROAD.GeneratePDN \
-    --run-tag compare -c RT_MAX_LAYER=met5 -c GRT_ADJUSTMENT=0 "${WORDS}x32"
-run="$repo/build/sky130A-sky130_fd_sc_hd-latch/$top/runs/compare/10-openroad-generatepdn"
-mkdir -p compare/dffram compare/orram compare/registered-orram
-(cd compare/dffram && PLACED_DEF="$run/$top.def" SDC="$run/$top.sdc" \
-    openroad -threads 4 -no_init -exit "$repo/benchmarks/orram/route_from_def.tcl")
-(cd compare/orram && BITS=32 USE_LATCH=1 COLUMN_MUX=1 READ_PORTS=1 \
+    -v 1RW1R --latch --banked-dual-read --to OpenROAD.GeneratePDN --run-tag compare \
+    -c RT_MAX_LAYER=met5 -c GRT_ADJUSTMENT=0 "${WORDS}x32"
+pdn="$repo/build/sky130A-sky130_fd_sc_hd-latch/$top/runs/compare/10-openroad-generatepdn"
+mkdir -p "$out/dffram" "$out/orram" "$out/registered-orram"
+(cd "$out/dffram" && PLACED_DEF="$pdn/$top.def" SDC="$pdn/$top.sdc" \
+    openroad -threads 5 -no_init -exit "$repo/benchmarks/orram/route_from_def.tcl")
+(cd "$out/orram" && BITS=32 USE_LATCH=1 COLUMN_MUX=1 READ_PORTS=1 \
     ORRAM_STORAGE=sky130_fd_sc_hd__dlxtp_1 ROUTED_LEF=ram.lef ROUTED_PREFIX=ram \
     openroad -threads 3 -no_init -exit "$repo/benchmarks/orram/outline.tcl")
-(cd compare/registered-orram && openroad -threads 2 -no_init -exit \
+(cd "$out/registered-orram" && openroad -threads 2 -no_init -exit \
     "$repo/benchmarks/orram/registered_orram.tcl")
 for kind in dffram orram registered-orram; do
-    sh benchmarks/orram/measure_dual.sh "$kind" "$WORDS" "compare/$kind" "compare/$kind/measured"
+    (cd "$out/$kind" && ROUTED_ODB="$out/$kind/ram.odb" openroad -no_init -exit \
+        "$repo/benchmarks/orram/check_dual_route.tcl")
+    sh benchmarks/orram/measure_dual.sh "$kind" "$WORDS" "$out/$kind" "$out/$kind/measured"
 done
+# Run in the LibreLane environment with the same directories mounted.
+sh benchmarks/orram/signoff_dual.sh "$WORDS" "$out/dffram" "$pdn" "$out/gds-checks"
 ```
 
-Use a separate output directory for the 256-word run. The measurement
-script simulates routed gates, extracts nominal, minimum and maximum RC
-models and measures all three Liberty corners against each extracted
-model. Each results directory contains the test logs, a VCD, per-driver
-transition counts and the timing and power reports.
+Set `WORDS=256` to reproduce the 1 KiB macro. To run the directed gate
+test directly on a published netlist, unpack it and pass its absolute
+path to `make -C verification gate-level VARIANT=1RW1R WORDS=128 GATE_NETLIST=...`
+with the corresponding word count.

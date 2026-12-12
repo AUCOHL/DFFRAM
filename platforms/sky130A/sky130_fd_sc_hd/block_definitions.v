@@ -360,6 +360,19 @@ sky130_fd_sc_hd__clkbuf_16 __cell__ (.A(A), .X(X));
 endmodule
 
 `ifdef DFFRAM_BANKED_DUAL_READ
+// Bank selects drive long wires across the 128- and 256-word arrays.
+module BANK_DEC1x2 (input EN, A, output [1:0] SEL);
+    sky130_fd_sc_hd__and2b_4 AND0 (.X(SEL[0]), .A_N(A), .B(EN));
+    sky130_fd_sc_hd__and2_4  AND1 (.X(SEL[1]), .A(A), .B(EN));
+endmodule
+
+module BANK_DEC2x4 (input EN, input [1:0] A, output [3:0] SEL);
+    sky130_fd_sc_hd__nor3b_4 AND0 (.Y(SEL[0]), .A(A[0]), .B(A[1]), .C_N(EN));
+    sky130_fd_sc_hd__and3b_4 AND1 (.X(SEL[1]), .A_N(A[1]), .B(A[0]), .C(EN));
+    sky130_fd_sc_hd__and3b_4 AND2 (.X(SEL[2]), .A_N(A[0]), .B(A[1]), .C(EN));
+    sky130_fd_sc_hd__and3_4  AND3 (.X(SEL[3]), .A(A[1]), .B(A[0]), .C(EN));
+endmodule
+
 module DFFRAM_WRITE_EN (input EN, WE, output X);
     sky130_fd_sc_hd__and2_1 __cell__ (.A(EN), .B(WE), .X(X));
 endmodule

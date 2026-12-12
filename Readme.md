@@ -73,7 +73,8 @@ The compiler accepts the following configurations.
 > The released 1RW1R design has an undriven second read port at 32 words
 > and above. This branch includes the wiring fix. Both ports passed
 > functional simulation on the 128 × 32 and 256 × 32 SKY130 HD RTL and
-> synthesized gate netlists. [Release issue](https://github.com/AUCOHL/DFFRAM/issues/198) ·
+> synthesized gate netlists. Both banked routed latch netlists passed the
+> directed and workload tests with zero detailed-router violations. [Release issue](https://github.com/AUCOHL/DFFRAM/issues/198) ·
 > [Dual-port routing, benchmarks and verification](./benchmarks/orram/1rw1r.md)
 
 
@@ -121,8 +122,13 @@ select reaches 31,636 routed bits/mm² at 128 × 32 and 31,841 at
 checks and separately reproduces the paper's 64-bit configurations.
 [32-bit comparison](./benchmarks/orram/x32.md) · [Paper-size comparison](./benchmarks/orram/README.md)
 
-The [1RW1R comparison](./benchmarks/orram/1rw1r.md) tracks the 512-byte
-and 1 KiB dual-port layouts, functional checks, and ORRAM reference configuration.
+The banked 1RW1R macros reach 27,378 routed bits/mm² at 128 × 32
+and 26,750 at 256 × 32. Both routed netlists passed the dual-port
+regression and 512 checked workload cycles with zero detailed-router violations.
+At 1 KiB, typical workload power is 7.017 mW versus 8.449 mW for the
+registered ORRAM. Their typical setup-limited periods are 11.736 ns and
+17.774 ns, respectively. The benchmark includes all nine corners and antenna counts.
+[Dual-port benchmarks, verification and netlists](./benchmarks/orram/1rw1r.md)
 
 The following historical comparison uses 32-bit words.
 

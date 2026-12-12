@@ -39,10 +39,14 @@ if {[info exists ::env(ROUTED_LEF)]} {
         write_def $::env(ROUTED_PREFIX).def
         write_db $::env(ROUTED_PREFIX).odb
         write_verilog $::env(ROUTED_PREFIX).v
-        puts "ROUTING_VIOLATIONS [drt::detailed_route_num_drvs]"
+        set violations [drt::detailed_route_num_drvs]
+        puts "ROUTING_VIOLATIONS $violations"
+        if {$violations != 0} { error "ORRAM detailed routing has $violations violations" }
     }
     if {[llength [info commands design_is_routed]]} {
-        puts "DESIGN_IS_ROUTED [design_is_routed]"
+        set connected [design_is_routed]
+        puts "DESIGN_IS_ROUTED $connected"
+        if {!$connected} { error "ORRAM detailed routing has disconnected nets" }
     }
 } else {
     generate_ram_netlist {*}$options
