@@ -46,3 +46,29 @@ klayout -b -r "$PDK_ROOT/sky130A/libs.tech/klayout/drc/sky130A_mr.drc" \
   -rd "input=layout128/$top.gds" -rd "top_cell=$top" -rd report=drc.xml \
   -rd feol=true -rd beol=true -rd offgrid=true -rd sram_exclude=false
 ```
+
+### Single-port (1RW)
+
+For designs that only need one address per cycle, the **single-port** comparison uses the same 32 data bits, four byte-write enables and requested depth. The OpenRAM configuration includes the official SKY130 1RW template's one spare row and one spare column. The scoreboard holds the spare address, data and write-enable bits at zero. Every ordinary word passed readback with all 16 masks represented. The results below compare the physical footprint. Native ORRAM provides combinational reads, DFFRAM provides registered reads and OpenRAM produces read data after the falling clock edge. [Single-port DFFRAM and ORRAM results](../orram/x32.md) · [OpenRAM 1RW template](https://github.com/VLSIDA/OpenRAM/blob/2f7b3866418ac1ce17ad959207a1489033d8c577/macros/sram_configs/sky130_sram_1kbyte_1rw_32x256_8.py)
+
+| 1RW memory | 128 × 32 bits/mm² | 256 × 32 bits/mm² |
+| --- | ---: | ---: |
+| DFFRAM, downloadable 2026.12.12r2 default | 18,994 | 18,735 |
+| DFFRAM, routed byte-local placement | 31,636 | 31,841 |
+| ORRAM, highest measured native routed density | 31,399 | 31,674 |
+| OpenRAM, generated | 42,780 (one word/row) or 47,434 (four words/row) | 76,355 (automatic organization) |
+
+The 128-word OpenRAM GDS boundaries are 311.760 × 307.115 µm and 473.965 × 182.190 µm, respectively. The automatic 128-word organization stopped with a cyclic dependency in channel routing. At 256 words the automatic organization produced a 480.995 × 223.055 µm boundary. All three match their LEFs. The same KLayout check reported 138, 657 and 657 markers, respectively. These single-port OpenRAM runs establish physical area and behavioral read/write results. The released default DFFRAM LEFs measure 410.780 × 524.960 µm and 820.180 × 533.120 µm. [Single-port data and GDS hashes](./single-port.csv) · [DFFRAM release archive](https://github.com/AUCOHL/DFFRAM/releases/tag/2026.12.12r2)
+
+To reproduce the smaller 128-word OpenRAM area, run the following from the DFFRAM checkout. Set `OPENRAM_WORDS_PER_ROW=1` for the other 128-word organization. For 256 words, set `OPENRAM_WORDS=256` and unset `OPENRAM_WORDS_PER_ROW`. [Configuration](./sky130_1rw.py) · [Testbench](../x32_mask_test.v)
+
+```sh
+export OPENRAM_WORDS=128 OPENRAM_WORDS_PER_ROW=4
+python3 "$OPENRAM_HOME/../sram_compiler.py" benchmarks/openram/sky130_1rw.py
+top="sky130_sram_1rw_32x${OPENRAM_WORDS}_8"
+dir="single-${OPENRAM_WORDS}x32-${OPENRAM_WORDS_PER_ROW:-auto}"
+verilator --binary --timing --timescale 1ns/1ps -Wno-fatal --top-module x32_mask_test \
+  -DOPENRAM_1RW "-DRAM_TOP=$top" "-GWORDS=$OPENRAM_WORDS" \
+  --Mdir "$dir/obj_dir" benchmarks/x32_mask_test.v "$dir/$top.v"
+"$dir/obj_dir/Vx32_mask_test"
+```

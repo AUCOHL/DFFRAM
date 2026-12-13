@@ -2,7 +2,10 @@
 `timescale 1ns/1ps
 `ifndef OPENRAM
 `define UNIT_DELAY
-`include "sky130_fd_sc_hd.v"
+`ifndef DFFRAM_CELL_MODEL
+`define DFFRAM_CELL_MODEL "sky130_fd_sc_hd.v"
+`endif
+`include `DFFRAM_CELL_MODEL
 `endif
 
 // Use the same transactions and 16.5 ns clock for each implementation.

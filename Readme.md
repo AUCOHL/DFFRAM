@@ -30,7 +30,7 @@ OpenRAM uses custom SRAM bitcells. Its physical macro footprints are **12.1% sma
 
 In the native ORRAM gate tests, automatic latch selection failed data retention on an independent read address. With a positive-transparent latch, column mux 1 passed and column muxes 2 and 4 returned unknown read bits. The registered reference above uses the passing latch and mux-1 configuration. [ORRAM gate tests and reproducer](./benchmarks/orram/1rw1r.md#orram-gate-level-verification)
 
-For single-port RAM, the byte-local DFFRAM placer achieved 31,636 and 31,841 routed bits/mm² at 128 × 32 and 256 × 32. The best native single-port ORRAM results measured 31,399 and 31,674 bits/mm², respectively. The original ORRAM paper used 64-bit words. [Single-port x32 benchmark](./benchmarks/orram/x32.md) · [Paper comparison and historical results](./benchmarks/orram/README.md)
+For **single-port (1RW) RAM**, the byte-local DFFRAM placer achieved 31,636 and 31,841 routed bits/mm² at 128 × 32 and 256 × 32. The best native ORRAM layouts measured 31,399 and 31,674 bits/mm². Fresh OpenRAM 1RW layouts reached 47,434 and 76,355 bits/mm². The released default DFFRAM layouts have lower densities than the byte-local placement experiment. [Single-port OpenRAM results and release comparison](./benchmarks/openram/README.md#single-port-1rw) · [DFFRAM and ORRAM single-port benchmark](./benchmarks/orram/x32.md)
 
 ## Available macro sizes
 
@@ -38,9 +38,9 @@ For single-port RAM, the byte-local DFFRAM placer achieved 31,636 and 31,841 rou
 | --- | --- | --- |
 | SKY130 HD 1RW RAM | 32 × 8, 32 × 16, 32 × 32, 128 × 32, 256 × 8, 256 × 16, 256 × 32 | [Release 2026.12.12r2](https://github.com/AUCOHL/DFFRAM/releases/tag/2026.12.12r2) |
 | SKY130 HD 2R1W register file | 32 × 32 | [Same release archive](https://github.com/AUCOHL/DFFRAM/releases/tag/2026.12.12r2) |
-| 1RW1R RAM, experimental | 128 × 32, 256 × 32 | [512 B bundle](./benchmarks/orram/receiver-layouts/RAM128_1RW1R-views.tar.xz?raw=1) · [1 KiB bundle](./benchmarks/orram/receiver-layouts/RAM256_1RW1R-views.tar.xz?raw=1) |
+| SKY130 HD 1RW1R RAM, experimental | 128 × 32, 256 × 32 | [512 B bundle](./benchmarks/orram/receiver-layouts/RAM128_1RW1R-views.tar.xz?raw=1) · [1 KiB bundle](./benchmarks/orram/receiver-layouts/RAM256_1RW1R-views.tar.xz?raw=1) |
 
-In the release archive, each configuration has a checksum manifest. The 1 KiB single-port LEF is `artifacts/merged-artifacts/256x32_DEFAULT/lef/RAM256.lef`. All 26 release CI jobs passed, including 14 RTL configurations, eight hardenings with OpenSTA SDF readback and the package check. [Download the release archive](https://github.com/AUCOHL/DFFRAM/releases/download/2026.12.12r2/merged-artifacts.tgz) · [Release CI](https://github.com/AUCOHL/DFFRAM/actions/runs/48997174460)
+Each release configuration includes GDS, LEF, gate netlists, Liberty, SDF, SDC, SPEF and SPICE. All 272 payload files matched the eight checksum manifests. The 1 KiB single-port LEF is `artifacts/merged-artifacts/256x32_DEFAULT/lef/RAM256.lef`. All 26 release CI jobs passed, including 14 RTL configurations, eight hardenings with OpenSTA SDF readback and the package check. [Download the release archive](https://github.com/AUCOHL/DFFRAM/releases/download/2026.12.12r2/merged-artifacts.tgz) · [Release CI](https://github.com/AUCOHL/DFFRAM/actions/runs/48997174460)
 
 Each experimental dual-port bundle contains GDS, LEF, DEF, gate netlists, SDC, extracted SPICE, three SPEFs, nine Liberty models and nine SDFs. The companion `macro.yaml` binds the views to siPath corners and records the electrical signoff result. [Contents, manifests and checksums](./benchmarks/orram/receiver-diodes.md#downloading-the-verified-macro-views)
 
@@ -65,7 +65,7 @@ The siPath plugin can build a DFFRAM child or import an existing routed run. To 
 
 Earlier builds reached signoff on SKY130A and SKY130B with latch and flip-flop storage. The original SKY130A latch implementation has silicon history. [Historical platform qualification](https://github.com/AUCOHL/DFFRAM/blob/ba5268492ab1e6135329d571cf9724766233a230/Readme.md#platform-support-status)
 
-**GF180MCU-D** has a 7-track DFFRAM implementation. With the decoder and read-enable fixes, 128 × 32 and 256 × 32 passed directed RTL in both storage modes and both port configurations. The mapped 1RW1R latch netlists also passed at both sizes. GF180 DFFRAM has no qualified macro in the release above. For a single port, four foundry x8 SRAMs provide a directly instantiable x32 alternative at either depth. OpenRAM currently supports experimental GF180 ROM generation only. [GF180 measurements, foundry macro names and verification](./benchmarks/gf180/README.md)
+**GF180MCU-D** has a 7-track DFFRAM implementation. Both 128 × 32 and 256 × 32 passed directed RTL with latches and flip-flops in both port configurations. Both 1RW1R latch macros passed routed gate simulation, detailed-routing DRC, Magic GDS DRC and cell-level LVS. They remain experimental. Peak antenna ratios are **3.42915× and 5.72445×**. Both miss extracted TT setup at 16.5 ns and have incomplete SDF pulse-width and minimum-period annotations. For a single port, the tested x32 wrapper instantiates four foundry SRAMs at either depth. OpenRAM lists experimental GF180 ROM support only. [GF180 layout, timing, power and verification](./benchmarks/gf180/README.md) · [GF180 single-port wrapper](./benchmarks/gf180/foundry_x32.v)
 
 ## Overview
 

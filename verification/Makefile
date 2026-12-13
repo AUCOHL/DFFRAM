@@ -82,6 +82,16 @@ rtl-x32 gate-level:
 	    vvp "$$image"; \
 	done
 
+.PHONY: gf180-foundry-x32
+gf180-foundry-x32:
+	@set -eu; \
+	image=$$(mktemp "$${TMPDIR:-/tmp}/gf180-foundry-x32.XXXXXX"); \
+	trap 'rm -f "$$image"' EXIT; \
+	iverilog -g2012 -Ttyp -DUSE_POWER_PINS -s x32_mask_test "-Px32_mask_test.WORDS=$(WORDS)" \
+	    -y "$(PDK_ROOT)/gf180mcuD/libs.ref/gf180mcu_fd_ip_sram/verilog" \
+	    -o "$$image" ../benchmarks/gf180/foundry_x32.v ../benchmarks/x32_mask_test.v; \
+	vvp "$$image"
+
 # $$ = delayed evaluation
 lint: ${PATTERN}.v
 	iverilog -Wall -s $(PATTERN) -DUNIT_DELAY="#1" $(IVL_FLAGS) $(PATTERN).v 2> lint.rpt
@@ -99,6 +109,7 @@ help:
 	@echo  'rtl-x32         - Check x32 RTL with WORDS, USE_LATCH, PDK, SCL and PDK_ROOT'
 	@echo  'gate-level      - Simulate x32 gates with WORDS, GATE_NETLIST, PDK, SCL and PDK_ROOT'
 	@echo  '                  Set VARIANT=1RW1R to check simultaneous reads on the dual-port macro'
+	@echo  'gf180-foundry-x32 - Check four GF180 foundry SRAMs at WORDS=128 or 256 with PDK_ROOT'
 	@echo  'clean           - Remove generated files'
 	@echo  ''
 

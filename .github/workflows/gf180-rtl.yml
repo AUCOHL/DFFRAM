@@ -6,6 +6,8 @@ on:
       - .github/workflows/gf180-rtl.yml
       - models/ram/model.v
       - platforms/gf180mcuD/**
+      - benchmarks/gf180/foundry_x32.v
+      - benchmarks/x32_mask_test.v
       - verification/Makefile
       - verification/tests/*.v
   pull_request:
@@ -24,7 +26,7 @@ jobs:
           sudo apt-get install -y iverilog
           python -m pip install ciel==2.6.1
           python -m ciel enable --pdk-family gf180mcu --pdk-root "$RUNNER_TEMP/pdks" \
-            -l gf180mcu_fd_sc_mcu7t5v0 8afc8346a57fe1ab7934ba5a6056ea8b43078e71
+            -l gf180mcu_fd_sc_mcu7t5v0 -l gf180mcu_fd_ip_sram 8afc8346a57fe1ab7934ba5a6056ea8b43078e71
       - name: Verify 1RW and 1RW1R with latch and flip-flop storage
         run: |
           export PDK_ROOT="$RUNNER_TEMP/pdks"
@@ -35,4 +37,5 @@ jobs:
                   WORDS="$words" VARIANT="$variant" USE_LATCH="$latch"
               done
             done
+            make -C verification gf180-foundry-x32 WORDS="$words"
           done
