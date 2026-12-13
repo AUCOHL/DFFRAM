@@ -51,10 +51,22 @@ if {$selective} {
 }
 set entries [dict create]
 set matched 0
+set diode_pins 0
 foreach inst [[ord::get_db_block] getInsts] {
     set name [unescape [$inst getName]]
+    if {[[$inst getMaster] getName] eq "sky130_fd_sc_hd__diode_2"} {
+        set pin "$name/DIODE"
+        if {[dict exists $targets $pin]} {
+            set net [[$inst findITerm DIODE] getNet]
+            if {$net eq "NULL" || [dict get $targets $pin] ne [unescape [$net getName]]} {
+                error "Antenna report and database disagree on $pin"
+            }
+            dict unset targets $pin
+            incr diode_pins
+        }
+        continue
+    }
     if {[regexp {\mWORD\[[0-9]+\]\.W\.} $name]} {continue}
-    if {[[$inst getMaster] getName] eq "sky130_fd_sc_hd__diode_2"} {continue}
     foreach term [$inst getITerms] {
         set port [$term getMTerm]
         if {[$port getIoType] ne "INPUT" || [$port getSigType] ni {SIGNAL CLOCK}} {continue}
@@ -83,3 +95,4 @@ foreach pin [lsort [dict keys $entries]] {
 }
 close $fp
 puts "Wrote [dict size $entries] receiver connections."
+if {$diode_pins} {puts "Excluded $diode_pins reported diode terminals from the logic receiver map."}

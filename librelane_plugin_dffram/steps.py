@@ -61,7 +61,7 @@ class PlaceRAM(OdbpyStep):
         Variable(
             "RECEIVER_DIODE_MAP",
             Optional[ConfigPath],
-            "CSV of signal nets and bank control pins to protect during column placement.",
+            "CSV of signal nets and bank-control pins to protect during word-row placement.",
         ),
     ]
 

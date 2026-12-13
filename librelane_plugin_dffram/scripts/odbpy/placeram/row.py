@@ -77,6 +77,19 @@ class Row(object):
         self.x += width
         self.cell_counter += 1
 
+    def place_with_diodes(self, receiver, diodes):
+        if not diodes:
+            self.place(receiver)
+            return
+        middle = (len(diodes) + 1) // 2
+        cluster = [*diodes[:middle], receiver, *diodes[middle:]]
+        width = sum(inst.getMaster().getWidth() for inst in cluster)
+        fits_between_taps = width <= self.tap_distance
+        if fits_between_taps:
+            self.tap(width)
+        for inst in cluster:
+            self.place(inst, ignore_tap=fits_between_taps)
+
     @staticmethod
     def from_odb(
         rows: List[dbRow],

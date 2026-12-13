@@ -1,0 +1,4 @@
+net,pin
+A0BUF[0].X,SLICE_16[0].RAM16.A0BUF[0].__cell__/A
+A0[0],A0BUF[0].__cell__/A
+EN0,EN0BUF.__cell__/A

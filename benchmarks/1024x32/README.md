@@ -19,7 +19,7 @@ The OpenRAM 512 × 32 GDS placement boundary and LEF both measure 683.10 × 416.
 
 ## Native SKY130 placement and gate tests
 
-On DFFRAM main `03fa75b`, OpenROAD verified 32,768 legally placed latch bits in both one- and two-word-row arrangements. The native RTL passed 16,384 masked writes and readbacks, plus the registered-read check on every address bit. The synthesized gate netlist passed the 512-cycle single-port workload with 384 read checks and 128 masked writes. In the latch design the byte enables and address select the write gate before the falling edge. Changing the write controls only after that edge failed the gate-level workload. The reported stimulus sets them in the preceding high phase. [Placement check](../../verification/check_word_rows.tcl) · [Single-port workload](./single_port_activity.v)
+On DFFRAM main `03fa75b`, OpenROAD verified 32,768 legally placed latch bits in both one- and two-word-row arrangements. The native RTL and byte-local placed gate netlist each passed 16,384 masked writes and readbacks, plus the registered-read check on every address bit. The gates also passed the 512-cycle single-port workload with 384 read checks and 128 masked writes. In the latch design the byte enables and address select the write gate before the falling edge. Changing the write controls only after that edge failed the gate-level workload. The reported stimulus sets them in the preceding high phase. [Placement check](../../verification/check_word_rows.tcl) · [Single-port workload](./single_port_activity.v)
 
 | Native 1RW placement | Width × height (µm) | Bits/mm² |
 | --- | --- | ---: |
@@ -36,9 +36,46 @@ Using OpenROAD `93e80ffb10` and SKY130 HD, the automatic ORRAM latch (`dlxtn_1`,
 
 On native **1RW1R**, positive-latch mux 1 passed the 512-cycle dual-port workload at **22,489.51 placed bits/mm²**. Positive-latch mux 4 reached 24,059.91 placed bits/mm² and failed on cycle 0. The independent port returned unknown bits from address 113 during a masked write to address 200. The workload samples native ORRAM's combinational output. DFFRAM's two outputs are registered. [Workload](../orram/dual_port_activity.v) · [Gate results](./orram.csv)
 
+## Antenna placement at 4 KiB
+
+These five global-routing estimates use the same 368.46 × 2790.72 µm byte-local die, power grid, OpenROAD `93e80ffb10`, two threads and met1 through met5. All five finished global routing with zero overflow. The reported multiple is measured antenna ratio divided by the applicable foundry limit. Detailed-route antenna checks determine acceptance against the 2× project ceiling. [Full counts, worst nets, estimated wirelength and report hashes](./global-antenna.csv)
+
+| Placement | Nets / pins above foundry limit | Nets / pins above 2× | Worst multiple |
+| --- | ---: | ---: | ---: |
+| Original | 262 / 425 | 103 / 120 | 28.403× |
+| Existing mux diodes moved to receiver-near sites | 205 / 356 | 63 / 80 | 43.421× |
+| Same diode sites, 16 control ports moved near their receivers | 190 / 338 | 59 / 75 | 18.325× |
+| Diodes placed against 108 selected gate inputs | 194 / 338 | 53 / 63 | 26.348× |
+| Same 108 protected inputs, 16 control ports moved | 191 / 329 | 66 / 77 | 24.093× |
+
+The site reassignment shortened the mean distance to 139 previously flagged mux inputs above 2× from 637.41 to 17.49 µm. Its worst flag was on the external `EN0` wire. Moving the east-side `EN0` pin from y = 88.74 to 2424.54 µm, close to its buffer, cleared that flag. The largest remaining ratio was on a met2 mux input. Moving all control pins in the 108-receiver design increased the number of nets above 2×.
+
+The receiver-directed placer reused 82 diodes and added 26. All 108 diodes abutted their named receiver, had the correct signal and four supply connections, and fit within the original die. OpenROAD checked the placement of every storage bit. The selection started with the 120 pins above 2× in the original global report. Twelve were diode terminals and remain included in the violation counts. The input map contains the other 108 pins. [Receiver selection](../orram/receiver_inputs.tcl) · [Placer](../../librelane_plugin_dffram/scripts/odbpy/placeram/word_rows.py)
+
+The two byte-local post-PDN gate netlists passed the ten address-bit checks and all 16,384 masked writes and readbacks. The original netlist SHA-256 was `d9a47c1a54a6061559c736b636e9ef267b6b5bcd69376ff0b2994f14ea6c0650`. The receiver-directed netlist SHA-256 was `773ad9046439507e700b240de68aebf111e7c50460f460f68b1becf76133cb04`. At 32 × 32, byte, paired and column placement also passed the diode abutment and supply checks and all 512 masked writes and readbacks.
+
+To reproduce the five estimates, set `PDK_ROOT` to the SKY130 root and `POST_PDN` to the byte-local post-PDN directory. Export `PLACED_DEF="$POST_PDN/RAM1024.def"` and `SDC="$POST_PDN/RAM1024.sdc"`. Run each trial in a separate directory. The first command produces the original `antenna.rpt`. The second assigns the existing diode sites, using weights from the producer's original OpenROAD `edf00dff99` global route. Use that output DEF as `PLACED_DEF` for the moved-diode trial. Apply the port-placement script to it for the third row. [Global routing](./probe_antenna.tcl) · [Mux weights](./mux-receiver-weights.csv) · [Control port placement](./receiver_edge_pins.tcl)
+
+```sh
+bench=/absolute/path/to/DFFRAM/benchmarks
+openroad -threads 2 -no_init -exit "$bench/1024x32/probe_antenna.tcl"
+python3 "$bench/orram/reassign_mux_diodes.py" 1024 "$PLACED_DEF" "$POST_PDN/RAM1024.nl.v" \
+  "$bench/1024x32/mux-receiver-weights.csv" moved
+```
+
+For the fourth row, run the following with the OpenROAD version that wrote the post-PDN ODB. Build the same byte-local macro with `--receiver-diode-map "$PWD/receivers.csv"`, then repeat the global route. The fifth row also applies the control port placement to this new DEF.
+
+```sh
+INPUT_ODB="$POST_PDN/RAM1024.odb" ANTENNA_REPORT="$PWD/antenna.rpt" \
+  ANTENNA_MULTIPLE=2 OUTPUT_MAP="$PWD/receivers.csv" \
+  openroad -no_init -exit "$bench/orram/receiver_inputs.tcl"
+```
+
 ## Native OpenRAM 1RW layout
 
 The SKY130 OpenRAM compiler generated a 1024 × 32 1RW layout with byte writes and automatic words per row. Its LEF and GDS placement boundary both measure **809.115 × 351.290 µm**, or **0.284234 mm² and 115,285 bits/mm²**. The template includes one spare row and column. The tests tie the spare inputs low and use the 32 ordinary data bits. The behavioral model passed masked writes and readbacks at every address and the seeded 512-cycle workload. [Compiler configuration](../openram/sky130_1rw.py) · [Mask test](../x32_mask_test.v) · [Single-port workload](./single_port_activity.v)
+
+The monolithic DFFRAM contains 32,768 `sky130_fd_sc_hd__dlxtp_1` storage latches. Each measures 5.52 × 2.72 µm in the HD LEF. The latches alone occupy **0.491992 mm²**, or **1.73× the entire generated OpenRAM layout**. The per-bit read drivers add another 0.163997 mm². Matching that OpenRAM footprint would require a different storage implementation. [Physical cell area report script](../orram/cell_areas.tcl)
 
 At TT, 1.80 V and 25 °C, the analytical Liberty model gave an 8.271 ns setup-limited parent period with a falling-edge launch and the common parent constraints. Its clock internal-power tables produced an unusable estimate of 20.7 MW. KLayout reported **1300 markers** with the SKY130 `sky130A_mr.drc` deck and SRAM exclusions disabled (1270 `nsdm.1`, 26 `psdm.1`, 4 `nwell.6`). Extracted circuit characterization and layout signoff remain open. [Timing harness](./openram_sta.tcl) · [Parent constraints](./single_port.sdc)
 

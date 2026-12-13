@@ -55,6 +55,13 @@ the right side. This folds the byte layout into half as many rows and
 changes the macro aspect ratio. All three layouts use the existing tap
 spacing and macro halo.
 
+For SKY130 HD 1RW, `--receiver-diode-map receivers.csv` places protection
+diodes next to named bank inputs in the byte, paired or bit-column layout.
+The map has `net,pin` columns and uses the flattened gate names. The placer
+reuses a diode on the same net or adds an HD `diode_2` and connects its
+signal and supplies. The 32-word example covers a reused address diode and
+new diodes on two input buffers. [Example receiver map](../verification/tests/receiver_diodes_1rw.csv)
+
 ```sh
 ./dffram.py -p sky130A -s sky130_fd_sc_hd --word-rows byte --compact-read-drivers 128x32
 ```

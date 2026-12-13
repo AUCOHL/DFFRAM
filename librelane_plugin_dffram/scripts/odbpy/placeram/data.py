@@ -115,8 +115,8 @@ class Word(Placeable):
         for index, byte in enumerate(self.bytes):
             byte.place(row_list, start_row)
             if byte_controls is not None:
-                for cell in byte_controls[index]:
-                    r.place(cell)
+                for cell, diodes in byte_controls[index]:
+                    r.place_with_diodes(cell, diodes)
 
         self.place_controls(r)
 

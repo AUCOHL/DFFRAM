@@ -146,8 +146,19 @@ def main(
         compact_read_drivers = True
         word_rows = word_rows or "columns"
 
-    if receiver_diode_map and (not banked_dual_read or word_rows != "columns"):
-        err("--receiver-diode-map requires --banked-dual-read with column placement.")
+    if receiver_diode_map and not (
+        (banked_dual_read and word_rows == "columns")
+        or (
+            variant is None
+            and building_blocks == "ram"
+            and pdk in ("sky130A", "sky130B")
+            and scl == "sky130_fd_sc_hd"
+            and word_rows in ("byte", "paired", "columns")
+        )
+    ):
+        err(
+            "--receiver-diode-map requires SKY130 HD 1RW byte, paired or column placement, or --banked-dual-read with column placement."
+        )
         exit(os.EX_USAGE)
 
     if word_rows and (building_blocks != "ram" or variant not in (None, "1RW1R")):
