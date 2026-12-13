@@ -109,7 +109,7 @@ help:
 	@echo  'rtl-x32         - Check x32 RTL with WORDS, USE_LATCH, PDK, SCL and PDK_ROOT'
 	@echo  'gate-level      - Simulate x32 gates with WORDS, GATE_NETLIST, PDK, SCL and PDK_ROOT'
 	@echo  '                  Set VARIANT=1RW1R to check simultaneous reads on the dual-port macro'
-	@echo  'gf180-foundry-x32 - Check four GF180 foundry SRAMs at WORDS=128 or 256 with PDK_ROOT'
+	@echo  'gf180-foundry-x32 - Check foundry SRAM at WORDS=128, 256 or 1024 with PDK_ROOT'
 	@echo  'clean           - Remove generated files'
 	@echo  ''
 

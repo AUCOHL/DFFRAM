@@ -81,14 +81,15 @@ sh benchmarks/gf180/workload.sh "$words" "products/RAM${words}_1RW1R" "gf180-res
 
 ### Foundry SRAM for a single x32 port
 
-The PDK supplies synchronous 64, 128, 256 and 512-word ×8 SRAMs with bit-write masks. Four equal-depth instances share the clock, address and controls. Each supplies one byte of the 32-bit word. The following areas sum the **four bare LEF footprints**. An enclosing parent adds spacing, power distribution and signal routing. A simultaneous independent second read address requires a different implementation.
+The PDK supplies synchronous 64, 128, 256 and 512-word ×8 SRAMs with bit-write masks. Four equal-depth instances share the clock, address and controls for each x32 bank. The 1024-word configuration uses two 512-word banks and samples the bank address on an enabled clock edge. The areas below sum the **child LEF footprints**. An enclosing parent adds bank logic, spacing, power distribution and signal routing. A simultaneous independent second read address requires a different implementation.
 
-| Logical shape | Foundry master, four instances | Size of each master (µm) | Sum of four areas (mm²) |
+| Logical shape | Foundry instances | Size of each master (µm) | Sum of child areas (mm²) |
 | --- | --- | --- | ---: |
-| 128 × 32, 512 B | `gf180mcu_fd_ip_sram__sram128x8m8wm1` | 431.860 × 268.880 | 0.464474 |
-| 256 × 32, 1 KiB | `gf180mcu_fd_ip_sram__sram256x8m8wm1` | 431.860 × 340.880 | 0.588850 |
+| 128 × 32, 512 B | 4 × `gf180mcu_fd_ip_sram__sram128x8m8wm1` | 431.860 × 268.880 | 0.464474 |
+| 256 × 32, 1 KiB | 4 × `gf180mcu_fd_ip_sram__sram256x8m8wm1` | 431.860 × 340.880 | 0.588850 |
+| 1024 × 32, 4 KiB | 8 × `gf180mcu_fd_ip_sram__sram512x8m8wm1` | 431.860 × 484.880 | 1.675202 |
 
-Each master has GDS, LEF, Verilog, Liberty, CDL and SPICE under `$PDK_ROOT/gf180mcuD/libs.ref/gf180mcu_fd_ip_sram`. The synthesizable wrapper below gives a parent a single clock, active-high enable, four active-high byte write enables and 32 data bits. Set all byte write enables to zero for a read. Define `USE_POWER_PINS` for simulation with the foundry models and connect `VDD` and `VSS`. In a physical parent, place and supply all four SRAM instances. [Wrapper RTL](./foundry_x32.v) · [Foundry SRAM documentation](https://gf180mcu-pdk.readthedocs.io/en/latest/IPs/SRAM/gf180mcu_fd_ip_sram/index.html)
+Each master has GDS, LEF, Verilog, Liberty, CDL and SPICE under `$PDK_ROOT/gf180mcuD/libs.ref/gf180mcu_fd_ip_sram`. The synthesizable wrapper below gives a parent a single clock, active-high enable, four active-high byte write enables and 32 data bits. Set all byte write enables to zero for a read. Define `USE_POWER_PINS` for simulation with the foundry models and connect `VDD` and `VSS`. In a physical parent, place and supply each SRAM instance. [Wrapper RTL](./foundry_x32.v) · [Foundry SRAM documentation](https://gf180mcu-pdk.readthedocs.io/en/latest/IPs/SRAM/gf180mcu_fd_ip_sram/index.html)
 
 ```verilog
 gf180_foundry_x32 #(.WORDS(256)) memory (
@@ -97,10 +98,10 @@ gf180_foundry_x32 #(.WORDS(256)) memory (
 );
 ```
 
-The same wrapper passed all 16 byte masks and every address with the four PDK models at each depth. Yosys elaboration against the foundry Liberty produced four SRAM instances of the requested depth in each case. [Scoreboard](../x32_mask_test.v)
+The wrapper passed all 16 byte masks and every address with the PDK models at all three depths. Yosys elaboration against the foundry Liberty produced four SRAM instances at 128 and 256 words and eight at 1024 words. [Scoreboard](../x32_mask_test.v)
 
 ```sh
-for n in 128 256; do
+for n in 128 256 1024; do
   make -C verification gf180-foundry-x32 WORDS="$n" PDK_ROOT="$PDK_ROOT"
 done
 ```

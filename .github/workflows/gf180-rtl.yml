@@ -39,3 +39,4 @@ jobs:
             done
             make -C verification gf180-foundry-x32 WORDS="$words"
           done
+          make -C verification gf180-foundry-x32 WORDS=1024

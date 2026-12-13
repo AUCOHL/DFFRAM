@@ -36,15 +36,17 @@ For **single-port (1RW) RAM**, the byte-local DFFRAM placer achieved 31,636 and 
 
 | Port configuration | Available hardened sizes (words × bits) | Views |
 | --- | --- | --- |
-| SKY130 HD 1RW RAM | 32 × 8, 32 × 16, 32 × 32, 128 × 32, 256 × 8, 256 × 16, 256 × 32 | [Release 2026.12.12r2](https://github.com/AUCOHL/DFFRAM/releases/tag/2026.12.12r2) |
-| SKY130 HD 2R1W register file | 32 × 32 | [Same release archive](https://github.com/AUCOHL/DFFRAM/releases/tag/2026.12.12r2) |
+| SKY130 HD 1RW RAM | 32 × 8, 32 × 16, 32 × 32, 128 × 32, 256 × 8, 256 × 16, 256 × 32 | [Release 2026.12.13](https://github.com/AUCOHL/DFFRAM/releases/tag/2026.12.13) |
+| SKY130 HD 2R1W register file | 32 × 32 | [Same release archive](https://github.com/AUCOHL/DFFRAM/releases/tag/2026.12.13) |
 | SKY130 HD 1RW1R RAM, experimental | 128 × 32, 256 × 32 | [512 B bundle](./benchmarks/orram/receiver-layouts/RAM128_1RW1R-views.tar.xz?raw=1) · [1 KiB bundle](./benchmarks/orram/receiver-layouts/RAM256_1RW1R-views.tar.xz?raw=1) |
 
-Each release configuration includes GDS, LEF, gate netlists, Liberty, SDF, SDC, SPEF and SPICE. All 272 payload files matched the eight checksum manifests. The 1 KiB single-port LEF is `artifacts/merged-artifacts/256x32_DEFAULT/lef/RAM256.lef`. All 26 release CI jobs passed, including 14 RTL configurations, eight hardenings with OpenSTA SDF readback and the package check. [Download the release archive](https://github.com/AUCOHL/DFFRAM/releases/download/2026.12.12r2/merged-artifacts.tgz) · [Release CI](https://github.com/AUCOHL/DFFRAM/actions/runs/48997174460)
+Each release configuration includes GDS, LEF, gate netlists, Liberty, SDF, SDC, SPEF and SPICE. All 272 payload files matched the eight checksum manifests. The 1 KiB single-port LEF is `artifacts/merged-artifacts/256x32_DEFAULT/lef/RAM256.lef`. All 26 release CI jobs passed, including 14 RTL configurations, eight hardenings with OpenSTA SDF readback and the package check. [Download the release archive](https://github.com/AUCOHL/DFFRAM/releases/download/2026.12.13/merged-artifacts.tgz) · [Release CI](https://github.com/AUCOHL/DFFRAM/actions/runs/49140807299)
 
 Each experimental dual-port bundle contains GDS, LEF, DEF, gate netlists, SDC, extracted SPICE, three SPEFs, nine Liberty models and nine SDFs. The companion `macro.yaml` binds the views to siPath corners and records the electrical signoff result. [Contents, manifests and checksums](./benchmarks/orram/receiver-diodes.md#downloading-the-verified-macro-views)
 
 The compiler supports depths of **8, 32, 128, 256, 512, 1024 and 2048 words**, and widths from **8 to 64 bits in steps of eight**, for both 1RW and 1RW1R. The largest x32 RAM is **2048 × 32 (8 KiB)**. The largest overall is **2048 × 64 (16 KiB)**. We elaborated the banked dual-port RTL at both maxima. Routed dual-port verification covers the two downloadable sizes above. [Supported shapes](./models/ram/config.yml) · [Elaboration and timing views](./benchmarks/orram/1rw1r.md#macro-timing-views)
+
+**1024 × 32 (4 KiB)** passed native SKY130 RTL for both port configurations. Four 256 × 32 DFFRAM macros also passed as a banked memory with the routed child gate netlists. The 4 KiB parent still needs layout, extracted timing and physical signoff before it can be released as one hard macro. The single-port placement benchmark measured **31,907 bits/mm² for DFFRAM and 32,297 for ORRAM**. [4 KiB integration examples, OpenRAM and GF180 alternatives, and verification results](./benchmarks/1024x32/README.md)
 
 ## Installation and usage
 
