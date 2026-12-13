@@ -19,13 +19,59 @@ The OpenRAM 512 × 32 GDS placement boundary and LEF both measure 683.10 × 416.
 
 ## Native SKY130 placement and gate tests
 
-The single-port byte-local DFFRAM outline measures 368.00 × 2790.72 µm (**31,906.99 bits/mm²**). Native ORRAM with column mux 4 measures 1445.78 × 701.76 µm (**32,296.77 bits/mm²**), a 1.22% density lead. Both figures use the 1024 × 32 latch macro after placement. DFFRAM's published placement sweep used the release bank-select circuit. No matched routed period or power measurement is available at this size. [DFFRAM placement sweep](../orram/outlines.csv) · [ORRAM results and placed-netlist hashes](./orram.csv)
+On DFFRAM main `03fa75b`, OpenROAD verified 32,768 legally placed latch bits in both one- and two-word-row arrangements. The native RTL passed 16,384 masked writes and readbacks, plus the registered-read check on every address bit. The synthesized gate netlist passed the 512-cycle single-port workload with 384 read checks and 128 masked writes. In the latch design the byte enables and address select the write gate before the falling edge. Changing the write controls only after that edge failed the gate-level workload. The reported stimulus sets them in the preceding high phase. [Placement check](../../verification/check_word_rows.tcl) · [Single-port workload](./single_port_activity.v)
+
+| Native 1RW placement | Width × height (µm) | Bits/mm² |
+| --- | --- | ---: |
+| DFFRAM byte-local, standard halo | 368.46 × 2790.72 | 31,867.16 |
+| DFFRAM paired rows, standard halo | 729.56 × 1398.08 | 32,126.02 |
+| DFFRAM paired rows, 0.46 µm side halo | 724.96 × 1398.08 | 32,329.86 |
+| ORRAM positive-transparent latch, mux 4 | 1445.78 × 701.76 | 32,296.77 |
+
+The one-site side halo preserves the 2.72 µm vertical halo on each edge. The resulting 0.10% placement density advantage is small enough that the final routing and physical checks matter.
+
+The older single-port byte-local DFFRAM sweep used the release bank-select circuit and measured 368.00 × 2790.72 µm (31,906.99 bits/mm²). [Earlier placement sweep](../orram/outlines.csv) · [ORRAM results and placed-netlist hashes](./orram.csv)
 
 Using OpenROAD `93e80ffb10` and SKY130 HD, the automatic ORRAM latch (`dlxtn_1`, mux 4) returned the current data input `deadbeef` from word 0 with writes disabled. The expected value was `12345678`. With the positive-transparent latch (`dlxtp_1`), single-port mux ratios **1, 2 and 4** all passed full-word and masked readbacks at every address. Mux 4 preserved the same footprint. [Single-port retention test](./orram_single_retention.v)
 
 On native **1RW1R**, positive-latch mux 1 passed the 512-cycle dual-port workload at **22,489.51 placed bits/mm²**. Positive-latch mux 4 reached 24,059.91 placed bits/mm² and failed on cycle 0. The independent port returned unknown bits from address 113 during a masked write to address 200. The workload samples native ORRAM's combinational output. DFFRAM's two outputs are registered. [Workload](../orram/dual_port_activity.v) · [Gate results](./orram.csv)
 
+## Native OpenRAM 1RW layout
+
+The SKY130 OpenRAM compiler generated a 1024 × 32 1RW layout with byte writes and automatic words per row. Its LEF and GDS placement boundary both measure **809.115 × 351.290 µm**, or **0.284234 mm² and 115,285 bits/mm²**. The template includes one spare row and column. The tests tie the spare inputs low and use the 32 ordinary data bits. The behavioral model passed masked writes and readbacks at every address and the seeded 512-cycle workload. [Compiler configuration](../openram/sky130_1rw.py) · [Mask test](../x32_mask_test.v) · [Single-port workload](./single_port_activity.v)
+
+At TT, 1.80 V and 25 °C, the analytical Liberty model gave an 8.271 ns setup-limited parent period with a falling-edge launch and the common parent constraints. Its clock internal-power tables produced an unusable estimate of 20.7 MW. KLayout reported **1300 markers** with the SKY130 `sky130A_mr.drc` deck and SRAM exclusions disabled (1270 `nsdm.1`, 26 `psdm.1`, 4 `nwell.6`). Extracted circuit characterization and layout signoff remain open. [Timing harness](./openram_sta.tcl) · [Parent constraints](./single_port.sdc)
+
+To regenerate these views, follow the pinned [OpenRAM environment setup](../openram/README.md#reproduce). From the DFFRAM checkout, use its automatic row organization and check the generated GDS using the same rule deck. The measured GDS SHA-256 was `335dee9c12d387e2b1de620c53a8ac2a18fed15015f892ecabc21274c255c11b`.
+
+```sh
+export OPENRAM_WORDS=1024
+unset OPENRAM_WORDS_PER_ROW
+python3 "$OPENRAM_HOME/../sram_compiler.py" benchmarks/openram/sky130_1rw.py
+dir=single-1024x32-auto
+top=sky130_sram_1rw_32x1024_8
+bench="$PWD/benchmarks/1024x32"
+verilator --binary --timing --trace --timescale 1ns/1ps -Wno-fatal \
+  --top-module single_port_activity -DOPENRAM_1RW "-DRAM_TOP=$top" --Mdir "$dir/obj" \
+  benchmarks/1024x32/single_port_activity.v "$dir/$top.v"
+(cd "$dir" && obj/Vsingle_port_activity && \
+  ACTIVITY_VCD="$PWD/activity.vcd" MACRO_LIB="$PWD/${top}_TT_1p8V_25C.lib" \
+  sta -no_splash -exit "$bench/openram_sta.tcl")
+klayout -b -r "$PDK_ROOT/sky130A/libs.tech/klayout/drc/sky130A_mr.drc" \
+  -rd "input=$dir/$top.gds" -rd "top_cell=$top" -rd "report=$dir/drc.xml" \
+  -rd feol=true -rd beol=true -rd offgrid=true -rd sram_exclude=false
+```
+
 ## Reproduce the checks
+
+To build the monolithic 1RW latch macro, run the following in the DFFRAM environment with SKY130 HD enabled. The 1024-word platform clock target is 16.5 ns. For the paired trial, replace `--word-rows byte` with `--word-rows paired --horizontal-halo 0.46` and stop at `--to OpenROAD.GeneratePDN`. This reserves one 0.46 µm site on either side. Route the resulting `RAM1024.def` and its `RAM1024.sdc` with OpenROAD `93e80ffb10`, setting `PLACED_DEF`, `SDC` and `ROUTE_MAX_LAYER=met5`. [Routing script](../orram/route_from_def.tcl)
+
+```sh
+./dffram.py --manual-pdk --pdk-root "$PDK_ROOT" -p sky130A -s sky130_fd_sc_hd \
+  --latch --compact-read-drivers --word-rows byte --run-tag byte4k \
+  --skip OpenROAD.STAPrePNR -c RT_MAX_LAYER=met5 -c DRT_THREADS=6 1024x32
+make -C verification rtl-x32 WORDS=1024 VARIANT=DEFAULT USE_LATCH=1 MASK_PASSES=16
+```
 
 From the repository root, export `PDK_ROOT` as the absolute path to a directory containing `sky130A`. The tests use Icarus Verilog and the SKY130 HD functional cell models. Unpack the DFFRAM children and verify the checksums before simulation.
 
