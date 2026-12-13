@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Run once per process/RC corner on the gate netlist and its extracted SPEF.
-set scl sky130_fd_sc_hd
-set libdir [file join $::env(PDK_ROOT) sky130A libs.ref $scl]
+set libdir [file join $::env(PDK_ROOT) sky130A libs.ref sky130_fd_sc_hd]
+if {[info exists ::env(BENCH_CELL_LIB_DIR)]} { set libdir $::env(BENCH_CELL_LIB_DIR) }
+set scl [file tail $libdir]
 read_lef [file join $libdir techlef ${scl}__nom.tlef]
 read_lef [file join $libdir lef ${scl}.lef]
 read_liberty [file join $libdir lib ${scl}__$::env(PVT).lib]
@@ -32,6 +33,9 @@ if {[info exists ::env(ACTIVITY_VCD)]} {
             dict set drivers $name [list $activity $duty]
         }
         close $table
+        set clocks [all_clocks]
+        if {[llength $clocks] != 1} { error "Expected one clock for the activity workload" }
+        set clock_name [get_full_name [lindex $clocks 0]]
         set count 0
         foreach cell [get_cells -hierarchical *] {
             set name [string map [list "\\" ""] [get_full_name $cell]]
@@ -39,7 +43,7 @@ if {[info exists ::env(ACTIVITY_VCD)]} {
             lassign [dict get $drivers $name] activity duty
             set output [get_pins -of_objects $cell -filter {name == Z}]
             if {[llength $output] != 1} { error "Expected a single tristate output on $name" }
-            set_power_activity -pins $output -activity $activity -duty $duty -clock memory
+            set_power_activity -pins $output -activity $activity -duty $duty -clock $clock_name
             incr count
         }
         if {$count != [dict size $drivers]} { error "Missing tristate activity assignments" }

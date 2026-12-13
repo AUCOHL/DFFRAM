@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 `timescale 1ns/1ps
 `define UNIT_DELAY #1
-`include "sky130_fd_sc_hd.v"
+`ifndef DFFRAM_CELL_MODEL
+`define DFFRAM_CELL_MODEL "sky130_fd_sc_hd.v"
+`endif
+`include `DFFRAM_CELL_MODEL
 
 `ifndef DFFRAM_TEST_RAM
 `define DFFRAM_TEST_RAM RAM32

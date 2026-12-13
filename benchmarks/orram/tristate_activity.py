@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Attribute each resolved read-bus transition to its enabled SKY130 driver."""
+"""Attribute each resolved read-bus transition to its enabled driver."""
 
 import argparse
 import re
@@ -8,19 +8,22 @@ from collections import defaultdict
 from pathlib import Path
 
 
-def read_buses(netlist):
-    # OpenROAD write_verilog exports a flat structural netlist. Both macros
-    # use active-low tristate enables and a single output Z on these cells.
-    pattern = r"\bsky130_fd_sc_hd__(?:ebufn|einvn)_\d+\s+(\S+)\s*\(([^;]+)\);"
+def read_buses(netlist, gf180=False):
+    # OpenROAD exports a flat netlist. Both libraries name the output Z.
+    if gf180:
+        master, enable_pin = "gf180mcu_fd_sc_mcu7t5v0__bufz", "EN"
+    else:
+        master, enable_pin = "sky130_fd_sc_hd__(?:ebufn|einvn)", "TE_B"
+    pattern = rf"\b{master}_\d+\s+(\S+)\s*\(([^;]+)\);"
     buses = defaultdict(list)
     for inst, ports in re.findall(pattern, netlist):
         nets = {
             pin: re.sub(r"[\\\s]", "", net)
             for pin, net in re.findall(r"\.(\w+)\s*\(\s*([^()]+?)\s*\)", ports)
         }
-        buses[nets["Z"]].append((inst.lstrip("\\"), nets["TE_B"]))
+        buses[nets["Z"]].append((inst.lstrip("\\"), nets[enable_pin]))
     if not buses:
-        raise ValueError("No SKY130 tristate drivers found")
+        raise ValueError(f"No tristate drivers matching {master} found")
     return {net: drivers for net, drivers in buses.items() if len(drivers) > 1}
 
 
@@ -42,7 +45,7 @@ def read_header(stream):
     raise ValueError("Missing VCD definitions")
 
 
-def measure(buses, stream):
+def measure(buses, stream, active_level=0):
     variables = read_header(stream)
     groups = {}
     drivers = {}
@@ -79,10 +82,10 @@ def measure(buses, stream):
         for code, value in changes.items():
             for bit in en_by_code.get(code, ()):
                 for group, inst in sense[code, bit]:
-                    if value is None or (value >> bit) & 1:
-                        groups[group].discard(inst)
-                    else:
+                    if value is not None and ((value >> bit) & 1) == active_level:
                         groups[group].add(inst)
+                    else:
+                        groups[group].discard(inst)
         for code, value in changes.items():
             for bit in bus_by_code.get(code, ()):
                 group = (code, bit)
@@ -137,10 +140,13 @@ def main():
     parser.add_argument("netlist", type=Path)
     parser.add_argument("vcd", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument(
+        "--gf180", action="store_true", help="Use active-high GF180 7T bufz enables"
+    )
     args = parser.parse_args()
-    buses = read_buses(args.netlist.read_text())
+    buses = read_buses(args.netlist.read_text(), gf180=args.gf180)
     with args.vcd.open() as stream:
-        counts, duty, cycles = measure(buses, stream)
+        counts, duty, cycles = measure(buses, stream, active_level=int(args.gf180))
     with args.output.open("w") as out:
         for net, members in buses.items():
             for inst, _ in members:

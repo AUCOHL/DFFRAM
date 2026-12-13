@@ -59,7 +59,7 @@ module DEC3x8 (
 
     gf180mcu_fd_sc_mcu7t5v0__inv_2 INV1 (.ZN(A_buf_N[0]), .I(A_buf[0]));
     gf180mcu_fd_sc_mcu7t5v0__inv_2 INV2 (.ZN(A_buf_N[1]), .I(A_buf[1]));
-    gf180mcu_fd_sc_mcu7t5v0__inv_2 INV3 (.ZN(A_buf_N[1]), .I(A_buf[1]));
+    gf180mcu_fd_sc_mcu7t5v0__inv_2 INV3 (.ZN(A_buf_N[2]), .I(A_buf[2]));
 
     gf180mcu_fd_sc_mcu7t5v0__inv_2 INV4 (.ZN(EN_buf_N), .I(EN_buf));
     
@@ -209,7 +209,6 @@ module BYTE #(  parameter   USE_LATCH=1)(
     wire        SEL0_B;
     wire        GCLK;
     wire        CLK_B;
-    wire        SEL0_B_N;
 
     generate 
         genvar i;
@@ -230,6 +229,7 @@ module BYTE #(  parameter   USE_LATCH=1)(
         gf180mcu_fd_sc_mcu7t5v0__and2_1 CGAND( .A1(SEL0), .A2(WE0), .Z(WE0_WIRE) );
     
         for(i=0; i<8; i=i+1) begin : BIT
+            wire SEL0_B_N;
             if(USE_LATCH == 0)
                 gf180mcu_fd_sc_mcu7t5v0__dffq_1 STORAGE ( .D(Di0[i]), .Q(Q_WIRE[i]), .CLK(GCLK) );
             else 
@@ -255,7 +255,6 @@ module BYTE_1RW1R #(  parameter   USE_LATCH=1)(
     wire [7:0]  Q_WIRE;
     wire        WE0_WIRE;
     wire        SEL0_B, SEL1_B;
-    wire        SEL0_B_N, SEL1_B_N;
     wire        GCLK;
     wire        CLK_B;
     
@@ -278,16 +277,17 @@ module BYTE_1RW1R #(  parameter   USE_LATCH=1)(
         gf180mcu_fd_sc_mcu7t5v0__and2_1 CGAND( .A1(SEL0), .A2(WE0), .Z(WE0_WIRE) );
     
         for(i=0; i<8; i=i+1) begin : BIT
+            wire SEL0_B_N, SEL1_B_N;
             if(USE_LATCH == 0)
                 gf180mcu_fd_sc_mcu7t5v0__dffq_1 STORAGE ( .D(Di0[i]), .Q(Q_WIRE[i]), .CLK(GCLK) );
             else 
                 gf180mcu_fd_sc_mcu7t5v0__latq_1 STORAGE (.Q(Q_WIRE[i]), .D(Di0[i]), .E(GCLK) );
 
             gf180mcu_fd_sc_mcu7t5v0__inv_2 SEL0_BINV (.ZN(SEL0_B_N), .I(SEL0_B));
-            gf180mcu_fd_sc_mcu7t5v0__bufz_1 OBUF0 ( .I(Q_WIRE[i]), .Z(Do0[i]), .EN(SEL0_B) );
+            gf180mcu_fd_sc_mcu7t5v0__bufz_1 OBUF0 ( .I(Q_WIRE[i]), .Z(Do0[i]), .EN(SEL0_B_N) );
 
             gf180mcu_fd_sc_mcu7t5v0__inv_2 SEL1_BINV (.ZN(SEL1_B_N), .I(SEL1_B));
-            gf180mcu_fd_sc_mcu7t5v0__bufz_1 OBUF1 ( .I(Q_WIRE[i]), .Z(Do1[i]), .EN(SEL1_B) );
+            gf180mcu_fd_sc_mcu7t5v0__bufz_1 OBUF1 ( .I(Q_WIRE[i]), .Z(Do1[i]), .EN(SEL1_B_N) );
         end
     endgenerate 
   

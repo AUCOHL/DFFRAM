@@ -1,0 +1,4 @@
+top,source,words,width,width_um,height_um,area_um2,bits_per_mm2,behavioral_cycles,masked_writes,checked_reads,klayout_drc_markers,lib_min_period_ns,tt_parent_setup_period_ns,tt_model_power_mw,power_status,gds_sha256
+sky130_sram_512byte_1rw1r_32x128_8,generated,128,32,478.970,277.500,132914.175,30816.88,512,128,896,26,1.630,8.05383,,invalid_internal_power,62fa40950c3be937657f571856534d27395d50bec5f17ab3524c6d82a163fb02
+sky130_sram_1kbyte_1rw1r_32x256_8,open_pdks,256,32,479.780,397.500,190712.55,42954.70,512,128,896,0,1.791,8.13910,2.334235,analytical,1424784045e30874cbef7669518cfa1eece6259407bdc39d8a807476416be439
+sram_1rw1r_32_256_8_sky130,open_pdks,256,32,376.480,446.235,167998.5528,48762.32,512,128,896,0,0.119,8.35614,4.623590,analytical,3d102bc90c1a0a05e74fbdea547315b864cbef6467e04faec3d1c9e01869bf60
