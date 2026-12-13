@@ -28,7 +28,7 @@ WIRE = re.compile(
 )
 # SKY130 HD nominal technology LEF, distances in nm.
 WIDTH = {"li1": 170, "met1": 140, "met2": 140, "met3": 300, "met4": 300, "met5": 1600}
-SPACING = {"met1": 140, "met2": 140, "met3": 300, "met4": 300}
+SPACING = {"met1": 140, "met2": 140, "met3": 300, "met4": 300, "met5": 1600}
 
 
 @dataclass(frozen=True)
@@ -38,12 +38,21 @@ class Transition:
     cut: str
     pitch: int
     origin: int
+    lower_half: tuple = (195, 195)
+    upper_half: tuple = (190, 190)
+    cut_clearance: int = 340
+    cut_half: int = 105
 
 
 TRANSITIONS = {
-    "met1": Transition("met2", "M1M2_PR", "via", 460, 230),
+    "met1": Transition("met2", "M1M2_PR", "via", 460, 230, (160, 130), (130, 160), 245),
     "met2": Transition("met3", "M2M3_PR", "via2", 680, 340),
     "met3": Transition("met4", "M3M4_PR", "via3", 920, 460),
+    # The via is 0.8 µm wide. Its met4 landing is 1.18 µm across and
+    # the met5 wire is 1.6 µm wide, larger than the 1.42 µm via enclosure.
+    "met4": Transition(
+        "met5", "M4M5_PR", "via4", 3400, 1700, (590, 590), (800, 800), 1200, 400
+    ),
 }
 VIA_LAYERS = {
     "L1M1": ("li1", "mcon", "met1"),
@@ -116,9 +125,10 @@ class Segment:
 
 
 def via_layers(name):
-    standard = VIA_LAYERS.get(name.split("_")[0])
+    prefix = name.split("_")[0]
+    standard = VIA_LAYERS.get(prefix)
     if standard:
-        return standard, 235
+        return standard, 710 if prefix == "M4M5" else 235
     power = re.match(r"via([2-5])_([3-6])_", name)
     if power:
         index = int(power[1]) - 1
@@ -130,7 +140,7 @@ def via_layers(name):
     raise ValueError(f"Unrecognized routed via {name}")
 
 
-def read_shapes(nets, supplies, failing):
+def read_shapes(nets, supplies, failing, transitions):
     shapes = RoutingShapes()
     segments = defaultdict(list)
     net = None
@@ -170,7 +180,7 @@ def read_shapes(nets, supplies, failing):
             shapes.add(layer, rectangle(start, end, width // 2), net)
             if (
                 net in failing
-                and layer in TRANSITIONS
+                and layer in transitions
                 and start != end
                 and not match["width"]
                 and line[match.end() :].strip() in ("", ";")
@@ -204,11 +214,8 @@ def choose_jump(point, layer, segments, shapes, span, nearest_segment=False):
     transition = TRANSITIONS[layer]
     # The M1M2_PR lower enclosure is 320 × 260 nm on 340 nm met1 tracks.
     # Use its LEF dimensions so a legal adjacent wire does not block every site.
-    lower = (160, 130) if layer == "met1" else (195, 195)
-    upper = (130, 160) if layer == "met1" else (190, 190)
-    lower_gap = tuple(dim + SPACING[layer] for dim in lower)
-    upper_gap = tuple(dim + SPACING[transition.upper] for dim in upper)
-    cut_gap = 245 if layer == "met1" else 340
+    lower_gap = tuple(dim + SPACING[layer] for dim in transition.lower_half)
+    upper_gap = tuple(dim + SPACING[transition.upper] for dim in transition.upper_half)
     best = None
     for segment in segments:
         if segment.layer != layer:
@@ -235,7 +242,9 @@ def choose_jump(point, layer, segments, shapes, span, nearest_segment=False):
                 continue
             if any(
                 not shapes.clear(layer, rectangle(p, p, *lower_gap), segment.net)
-                or not shapes.clear(transition.cut, rectangle(p, p, cut_gap))
+                or not shapes.clear(
+                    transition.cut, rectangle(p, p, transition.cut_clearance)
+                )
                 for p in (a, b)
             ):
                 continue
@@ -274,9 +283,20 @@ def main():
     parser.add_argument("outdir", type=Path, help="Separate candidate output directory")
     parser.add_argument("--multiple", type=Decimal, default=Decimal(2))
     parser.add_argument(
+        "--max-layer",
+        choices=("met4", "met5"),
+        default="met4",
+        help="Highest signal layer available for a jumper",
+    )
+    parser.add_argument(
         "--nearest-segment",
         action="store_true",
         help="Prefer the wire segment nearest the receiver before choosing a legal via site",
+    )
+    parser.add_argument(
+        "--all-segments",
+        action="store_true",
+        help="Try a jumper on each eligible segment of the receiver's failing layer",
     )
     parser.add_argument(
         "--span",
@@ -296,7 +316,8 @@ def main():
         or "sky130_fd_sc_hd__" not in design
     ):
         parser.error("Expected an OpenROAD SKY130 HD DEF in 1000 DBU per micrometre")
-    for transition in TRANSITIONS.values():
+    transitions = {k: v for k, v in TRANSITIONS.items() if v.upper <= args.max_layer}
+    for transition in transitions.values():
         for axis in ("X", "Y"):
             if not re.search(
                 rf"^TRACKS {axis} {transition.origin} DO \d+ STEP {transition.pitch} LAYER {transition.upper} ;$",
@@ -311,37 +332,55 @@ def main():
     end = design.index("\nEND NETS", start)
     nets = design[start:end]
     power = design[design.index("SPECIALNETS ") : design.index("END SPECIALNETS")]
-    shapes, segments = read_shapes(nets, power, failures)
-    changes = {}
+    shapes, segments = read_shapes(nets, power, failures, transitions)
+    changes = defaultdict(list)
     rows = []
     for net, (ratio, receiver, layer) in sorted(
         failures.items(), key=lambda item: -item[1][0]
     ):
-        if layer not in TRANSITIONS:
+        if layer not in transitions:
             continue
         point = locations[receiver.rsplit("/", 1)[0]]
-        candidate = choose_jump(
-            point, layer, segments[net], shapes, args.span, args.nearest_segment
+        groups = (
+            ([s] for s in segments[net] if s.layer == layer)
+            if args.all_segments
+            else [segments[net]]
         )
-        if candidate is None:
-            continue
-        segment, a, b = candidate
-        transition = TRANSITIONS[layer]
-        shapes.add(transition.upper, rectangle(a, b, 190), net)
-        for position in (a, b):
-            shapes.add(layer, rectangle(position, position, 195), net)
-            shapes.add(transition.cut, rectangle(position, position, 105), net)
-        changes[net] = segment.text, replace_segment(segment, a, b)
-        rows.append((net, receiver, layer, ratio, *a, *b))
+        for group in groups:
+            candidate = choose_jump(
+                point, layer, group, shapes, args.span, args.nearest_segment
+            )
+            if candidate is None:
+                continue
+            segment, a, b = candidate
+            transition = TRANSITIONS[layer]
+            shapes.add(
+                transition.upper, rectangle(a, b, max(190, *transition.upper_half)), net
+            )
+            for position in (a, b):
+                shapes.add(
+                    layer,
+                    rectangle(position, position, max(195, *transition.lower_half)),
+                    net,
+                )
+                shapes.add(
+                    transition.cut,
+                    rectangle(position, position, transition.cut_half),
+                    net,
+                )
+            changes[net].append((segment.text, replace_segment(segment, a, b)))
+            rows.append((net, receiver, layer, ratio, *a, *b))
 
     def rewrite(match):
         name = match[1]
         if name not in changes:
             return match[0]
-        old, new = changes.pop(name)
-        if match[0].count(old) != 1:
-            raise ValueError(f"Ambiguous routed segment on {name}")
-        return match[0].replace(old, new)
+        wire = match[0]
+        for old, new in changes.pop(name):
+            if wire.count(old) != 1:
+                raise ValueError(f"Ambiguous routed segment on {name}")
+            wire = wire.replace(old, new)
+        return wire
 
     routed = NET.sub(rewrite, nets)
     if changes:

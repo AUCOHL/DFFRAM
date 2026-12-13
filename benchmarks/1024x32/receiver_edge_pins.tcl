@@ -4,9 +4,13 @@ if {[file normalize $::env(PLACED_DEF)] eq [file normalize RAM1024.def]} {
     error "Choose a separate directory for the candidate DEF"
 }
 set libdir [file join $::env(PDK_ROOT) sky130A libs.ref sky130_fd_sc_hd]
-read_lef $libdir/techlef/sky130_fd_sc_hd__nom.tlef
-read_lef $libdir/lef/sky130_fd_sc_hd.lef
-read_def $::env(PLACED_DEF)
+if {[info exists ::env(PLACED_ODB)]} {
+    read_db $::env(PLACED_ODB)
+} else {
+    read_lef $libdir/techlef/sky130_fd_sc_hd__nom.tlef
+    read_lef $libdir/lef/sky130_fd_sc_hd.lef
+    read_def $::env(PLACED_DEF)
+}
 set block [ord::get_db_block]
 set die [$block getDieArea]
 set source [open $::env(PLACED_DEF) r]
@@ -55,11 +59,22 @@ foreach term [$block getBTerms] {
     lappend occupied $best
     set old [expr {([$box yMin]+[$box yMax])/2}]
     set delta [expr {$best-$old}]
-    odb::dbBox_create $pin $layer [$box xMin] [expr {[$box yMin]+$delta}] [$box xMax] [expr {[$box yMax]+$delta}]
-    odb::dbBox_destroy $box
+    set coords [list [$box xMin] [expr {[$box yMin]+$delta}] [$box xMax] [expr {[$box yMax]+$delta}]]
+    if {[llength [info commands odb::dbBox_destroy]]} {
+        odb::dbBox_create $pin $layer {*}$coords
+        odb::dbBox_destroy $box
+    } else {
+        set replacement [odb::dbBPin_create $term]
+        $replacement setPlacementStatus [$pin getPlacementStatus]
+        if {[$pin hasMinSpacing]} {$replacement setMinSpacing [$pin getMinSpacing]}
+        if {[$pin hasEffectiveWidth]} {$replacement setEffectiveWidth [$pin getEffectiveWidth]}
+        odb::dbBox_create $replacement $layer {*}$coords
+        odb::dbBPin_destroy $pin
+    }
     puts $changes [join [list $name [ord::dbu_to_microns $old] [ord::dbu_to_microns $best] [ord::dbu_to_microns $target]] ,]
 }
 close $changes
 if {[llength $occupied] != 16} {error "Expected 16 single-port controls"}
 check_placement -verbose
 write_def RAM1024.def
+if {[info exists ::env(PLACED_ODB)]} {write_db RAM1024.odb}

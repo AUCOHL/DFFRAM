@@ -1,6 +1,33 @@
 # 1024 × 32 RAM (4 KiB)
 
-Each memory holds 32,768 bits, takes a 10-bit word address and has four byte-write enables. Native SKY130 DFFRAM passed RTL simulation on main as both `RAM1024` (1RW) and `RAM1024_1RW1R` (one read/write port and one independent read port). Release 2026.12.13 goes up to 256 × 32 on SKY130. A single 1024 × 32 DFFRAM GDS, LEF and characterized Liberty bundle is still open. [1RW CI](https://github.com/AUCOHL/DFFRAM/actions/runs/49140807299/job/151165421193) · [1RW1R CI](https://github.com/AUCOHL/DFFRAM/actions/runs/49140807299/job/151165421172) · [Release](https://github.com/AUCOHL/DFFRAM/releases/tag/2026.12.13)
+Each memory holds 32,768 bits, takes a 10-bit word address and has four byte-write enables. Native SKY130 DFFRAM passed RTL simulation on main as both `RAM1024` (1RW) and `RAM1024_1RW1R` (one read/write port and one independent read port). The monolithic 1RW byte-local build reached GDS, LEF, Liberty and SDF. Antenna and electrical limits remain open. Release 2026.12.13 goes up to 256 × 32 on SKY130. [1RW CI](https://github.com/AUCOHL/DFFRAM/actions/runs/49140807299/job/151165421193) · [1RW1R CI](https://github.com/AUCOHL/DFFRAM/actions/runs/49140807299/job/151165421172) · [Release](https://github.com/AUCOHL/DFFRAM/releases/tag/2026.12.13)
+
+## Monolithic 1RW post-layout results
+
+| SKY130 HD 1024 × 32 | Byte-local baseline | Enable port beside its buffer |
+| --- | ---: | ---: |
+| Routed die, µm | 368.46 × 2790.72 | 368.46 × 2790.72 |
+| Area, mm² / density, bits/mm² | 1.028269 / 31,867 | 1.028269 / 31,867 |
+| Independently checked routing DRC markers | 0 | 0 |
+| Signal connectivity | Fully routed | Fully routed |
+| Extracted TT setup-limited period, ns | 22.37854 | 18.23151 |
+| Setup / hold slack at 16.5 ns, ns | −2.937363 / +1.525081 | −0.951883 / +1.531708 |
+| TT workload power at 16.5 ns, mW | 64.03738 | 64.03047 |
+| Nominal antenna violations, nets / pins | 379 / 514 | 378 / 513 |
+| Nets / pins above 2× | 143 / 150 | 143 / 150 |
+| Largest antenna ratio / limit | 27.715725× | 27.715725× |
+
+The baseline has 3,403,816 µm of signal wire and 534,363 vias. The producer used OpenROAD `edf00dff99`. OpenROAD `93e80ffb10` reopened the DEF, confirmed connectivity and measured the same zero routing DRC count. Both stream-outs passed their geometric XOR. On the worst antenna net, bank 3's read mux drives input A3 of the 512-word mux on bit 4. OpenROAD measured 11,086.29 against a met4 limit of 400. [Cell area breakdown](./routed-cell-areas.csv)
+
+RTL and the producer's exact routed netlist each passed all 16 byte-write masks at every address and the ten address-bit checks. The independent export passed a second simulation with 384 checked reads and 128 masked writes in 512 cycles. The routed producer netlist SHA-256 is `31783fa2e57dad1f40cbae204538450517edac1ff3baff9d1a469fc4a41b538a`. Both columns have the same independent gate-netlist SHA-256, `98d48a3bda480328a507274dd90ead075477590d5667738f5a76e49465d077e2`. [Directed tests](../../verification/tests) · [Workload](./single_port_activity.v)
+
+The producer wrote three extracted SPEFs, nine Liberty models and nine SDFs. Standalone OpenSTA read all nine SDFs against the producer's routed gates. In each corner, 255,848 of 255,848 interconnect arcs and 116,895 of 116,895 timing checks were annotated. The SDFs cover 140,703 of 210,335 cell delay arcs. [SDF check](../../verification/check_sdf.tcl)
+
+DFFRAM's release validator matched 80 signal pins, the outline and the top name across LEF, DEF, routed gate netlists, nine Liberty models and three GDS files. The full SKY130 KLayout deck with FEOL, BEOL and off-grid checks enabled and SRAM exclusions disabled found **zero markers** in the byte-local DFFRAM GDS and **1300 markers** in the fresh OpenRAM GDS. The DFFRAM baseline's setup-limited period ranged from **15.898 ns** at fast/minimum RC to **39.005 ns** at slow/maximum RC. Hold slack was positive at all nine matched corners. One corner met setup at 16.5 ns. [Corner-by-corner results](./routed-corners.csv) · [Verification counts and view hashes](./routed-verification.json)
+
+Both columns use nominal extracted RC, 1.80 V, 25 °C, 3.3 ns input and output delays, 0.25 ns clock uncertainty and 0.0334 pF output load. Power uses per-driver activity for 34,816 tristate drivers. The baseline had 31,839 slew and 28,059 capacitance violations at TT. Its limiting path starts at `EN0` and ends at a byte write clock gate. Moving the east-side port from y = 88.74 to 2435.42 µm shortened its wire from 2765.28 to 25.58 µm. The revised route has 31,836 slew and 28,059 capacitance violations. [Exact two-hunk enable-port change](./enable-route.patch) · [Measurement script](./measure_single.sh) · [Timing and workload constraints](./single_port.sdc)
+
+On the byte-local detailed route, the first pass of met5 jumpers reduced the nets above 2× from 143 to 39 and raised the worst ratio from 27.716× to 40.579×. Selecting independently measured repairs per net across several trials reduced both numbers to **22 nets and 26.018×**. The combined route passed an independent connectivity and routing DRC check. [Detailed-route results and DEF hashes](./routed-antenna.csv) · [Jumper generation](../orram/antenna_jumpers.py) · [Repair selection](../orram/retain_antenna_repairs.py)
 
 ## Building 4 KiB from hard macros
 
@@ -53,6 +80,8 @@ The site reassignment shortened the mean distance to 139 previously flagged mux 
 The receiver-directed placer reused 82 diodes and added 26. All 108 diodes abutted their named receiver, had the correct signal and four supply connections, and fit within the original die. OpenROAD checked the placement of every storage bit. The selection started with the 120 pins above 2× in the original global report. Twelve were diode terminals and remain included in the violation counts. The input map contains the other 108 pins. [Receiver selection](../orram/receiver_inputs.tcl) · [Placer](../../librelane_plugin_dffram/scripts/odbpy/placeram/word_rows.py)
 
 The two byte-local post-PDN gate netlists passed the ten address-bit checks and all 16,384 masked writes and readbacks. The original netlist SHA-256 was `d9a47c1a54a6061559c736b636e9ef267b6b5bcd69376ff0b2994f14ea6c0650`. The receiver-directed netlist SHA-256 was `773ad9046439507e700b240de68aebf111e7c50460f460f68b1becf76133cb04`. At 32 × 32, byte, paired and column placement also passed the diode abutment and supply checks and all 512 masked writes and readbacks.
+
+Using the **detailed-route** violations as the starting point, the placer protected 3,954 inputs across their bank receiver families. It reused 3,395 diodes and added 559. Every diode had the correct signal and supply connections. The largest same-row gap in a receiver cluster was 0.92 µm. The new outline measures 371.22 × 2790.72 µm. The placed gates passed the same 16,384 masked writes and readbacks. With the original controls this layout had **13 nets / 16 pins above 2×** at global routing and a 42.903× peak. Moving the 16 control pins near their receivers reduced those counts to **6 nets / 8 pins** and the peak to **11.521×**. These two rows measure global routing. [Reported wirelength, antenna counts, dimensions and report hashes](./global-antenna.csv)
 
 To reproduce the five estimates, set `PDK_ROOT` to the SKY130 root and `POST_PDN` to the byte-local post-PDN directory. Export `PLACED_DEF="$POST_PDN/RAM1024.def"` and `SDC="$POST_PDN/RAM1024.sdc"`. Run each trial in a separate directory. The first command produces the original `antenna.rpt`. The second assigns the existing diode sites, using weights from the producer's original OpenROAD `edf00dff99` global route. Use that output DEF as `PLACED_DEF` for the moved-diode trial. Apply the port-placement script to it for the third row. [Global routing](./probe_antenna.tcl) · [Mux weights](./mux-receiver-weights.csv) · [Control port placement](./receiver_edge_pins.tcl)
 
@@ -108,6 +137,25 @@ To build the monolithic 1RW latch macro, run the following in the DFFRAM environ
   --latch --compact-read-drivers --word-rows byte --run-tag byte4k \
   --skip OpenROAD.STAPrePNR -c RT_MAX_LAYER=met5 -c DRT_THREADS=6 1024x32
 make -C verification rtl-x32 WORDS=1024 VARIANT=DEFAULT USE_LATCH=1 MASK_PASSES=16
+```
+
+To reproduce the monolithic baseline, set `producer` to the absolute path of its completed `OpenROAD.DetailedRouting` stage. In an empty directory, use OpenROAD `93e80ffb10` for the independent database and parasitic extraction. For the enable-port experiment, apply the supplied patch to the baseline's normalized `ram.def` in a separate directory, reopen it, and repeat the measurements.
+
+```sh
+repo=/absolute/path/to/DFFRAM
+bench="$repo/benchmarks"
+make -C "$repo/verification" gate-level WORDS=1024 VARIANT=DEFAULT MASK_PASSES=16 \
+  GATE_NETLIST="$producer/RAM1024.nl.v"
+cp "$producer/RAM1024.def" ram.def
+SDC="$producer/RAM1024.sdc" openroad -threads 2 -no_init -exit "$bench/orram/reopen_receiver_def.tcl"
+ROUTED_ODB="$PWD/ram.odb" openroad -threads 2 -no_init -exit "$bench/orram/check_dual_route.tcl" > independent.log
+openroad -no_init -exit /dev/stdin <<'TCL'
+read_db ram.odb
+write_def ram.def
+TCL
+sh "$bench/1024x32/measure_single.sh" dffram "$PWD" measured
+mkdir enable
+patch -l -s -o enable/ram.def ram.def < "$bench/1024x32/enable-route.patch"
 ```
 
 From the repository root, export `PDK_ROOT` as the absolute path to a directory containing `sky130A`. The tests use Icarus Verilog and the SKY130 HD functional cell models. Unpack the DFFRAM children and verify the checksums before simulation.

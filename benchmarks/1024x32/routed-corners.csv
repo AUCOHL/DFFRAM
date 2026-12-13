@@ -1,0 +1,10 @@
+layout,pvt_rc,setup_slack_at_16p5_ns,hold_slack_at_16p5_ns,setup_limited_period_ns,hold_at_setup_limited_period_ns,slew_violations,capacitance_violations,fanout_violations
+DFFRAM byte-local,ff_n40C_1v95-max,-0.626195,1.708681,17.75867,1.708681,2969,2397,0
+DFFRAM byte-local,ff_n40C_1v95-min,0.301021,2.102237,15.89832,2.102237,724,241,0
+DFFRAM byte-local,ff_n40C_1v95-nom,-0.134293,1.958186,16.77423,1.958186,1373,815,0
+DFFRAM byte-local,ss_100C_1v60-max,-13.728000,0.258433,39.00543,0.258433,38721,33242,0
+DFFRAM byte-local,ss_100C_1v60-min,-8.557576,0.909206,33.32361,0.909206,38263,33149,0
+DFFRAM byte-local,ss_100C_1v60-nom,-10.890226,0.615600,35.92810,0.615600,38491,33184,0
+DFFRAM byte-local,tt_025C_1v80-max,-3.780409,1.241426,24.06836,1.241426,34772,30401,0
+DFFRAM byte-local,tt_025C_1v80-min,-2.227698,1.705730,20.96002,1.705730,27067,24563,0
+DFFRAM byte-local,tt_025C_1v80-nom,-2.937363,1.525081,22.37854,1.525081,31839,28059,0
