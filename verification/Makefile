@@ -21,7 +21,9 @@ endif
 else ifeq ($(VARIANT),DEFAULT)
 X32_TOP = RAM$(WORDS)
 X32_BENCHES = read_bank_select byte_writes
+ifeq ($(SCL),sky130_fd_sc_hd)
 X32_RTL_FLAGS = -DDFFRAM_COMPACT_READ
+endif
 endif
 export PDK_ROOT
 
@@ -72,7 +74,8 @@ rtl-x32 gate-level:
 	for bench in $(X32_BENCHES); do \
 	    mask_param=""; \
 	    if [ "$$bench" = byte_writes ]; then mask_param="-Pbyte_writes.MASK_PASSES=$(MASK_PASSES)"; fi; \
-	    iverilog -g2005 -DFUNCTIONAL $(DUT_FLAGS) -I "$(CELL_MODELS)" -s "$$bench" \
+	    iverilog -g2005 -DFUNCTIONAL $(DUT_FLAGS) '-DDFFRAM_CELL_MODEL="$(SCL).v"' \
+	        -I "$(CELL_MODELS)" -s "$$bench" \
 	        -DDFFRAM_TEST_RAM=$(X32_TOP) "-P$$bench.WORDS=$(WORDS)" \
 	        "-P$$bench.USE_LATCH=$(USE_LATCH)" $$mask_param -o "$$image" \
 	        "$(CELL_MODELS)/primitives.v" "tests/$$bench.v" $(DUT_SOURCES); \
@@ -93,8 +96,8 @@ lint: ${PATTERN}.v
 help:
 	@echo  'Usage: make [PATTERN=tb_RAM<WORDNUM>x32] '
 	@echo  'WORDNUM is 8, 32, 128, 256, 512, 1024, 2048. (Default: 32)'
-	@echo  'rtl-x32         - Check SKY130 x32 RTL with WORDS, USE_LATCH and PDK_ROOT'
-	@echo  'gate-level      - Simulate SKY130 x32 gates with WORDS, GATE_NETLIST and PDK_ROOT'
+	@echo  'rtl-x32         - Check x32 RTL with WORDS, USE_LATCH, PDK, SCL and PDK_ROOT'
+	@echo  'gate-level      - Simulate x32 gates with WORDS, GATE_NETLIST, PDK, SCL and PDK_ROOT'
 	@echo  '                  Set VARIANT=1RW1R to check simultaneous reads on the dual-port macro'
 	@echo  'clean           - Remove generated files'
 	@echo  ''
