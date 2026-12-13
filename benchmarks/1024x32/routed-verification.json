@@ -37,7 +37,8 @@
     "klayout_report_sha256": "ce39fab07ddcd742e6547d19a0ea0cc30f90b1a8b2f63c57efa2300eee6bc049",
     "streamout_xor_differences": 0,
     "klayout_gds_sha256": "0515c0ff07669c2d58c02bc4de93fd60d7e82af10dd886ba60b3a8617af91a55",
-    "magic_gds_sha256": "7423c5b26712ab4525e9b73792c2a9e7a63dd6c374fcfe523de14e9b605a7750"
+    "magic_gds_sha256": "7423c5b26712ab4525e9b73792c2a9e7a63dd6c374fcfe523de14e9b605a7750",
+    "magic_drc_violations": 0
   },
   "functional_verification": {
     "rtl_and_producer_routed_gate_tests_passed": true,
@@ -54,7 +55,8 @@
     "gds": 3,
     "liberty": 9,
     "spef": 3,
-    "sdf": 9
+    "sdf": 9,
+    "spice": 1
   },
   "sdf_annotation_per_corner": {
     "cell_delay": {
@@ -69,5 +71,22 @@
       "annotated": 116895,
       "total": 116895
     }
+  },
+  "lvs": {
+    "design__lvs_device_difference__count": 0,
+    "design__lvs_net_difference__count": 0,
+    "design__lvs_property_fail__count": 0,
+    "design__lvs_error__count": 0,
+    "design__lvs_unmatched_device__count": 0,
+    "design__lvs_unmatched_net__count": 0,
+    "design__lvs_unmatched_pin__count": 0
+  },
+  "extracted_spice_sha256": "476b216c4a6212f3e73336dc85216e171de7ffeb048092dd4aad30fc301de394",
+  "experimental_view_archive": {
+    "filename": "RAM1024-SKY130-1RW-byte-views.tar.xz",
+    "bytes": 115191376,
+    "verified_payloads": 32,
+    "sha256": "4d71e31ffd023d258ee7ab8f85ca4a6fdfff43cf0e4a1ed2ac8873f88273eb91",
+    "gds_streams_in_archive": 1
   }
 }

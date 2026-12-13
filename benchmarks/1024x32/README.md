@@ -4,30 +4,83 @@ Each memory holds 32,768 bits, takes a 10-bit word address and has four byte-wri
 
 ## Monolithic 1RW post-layout results
 
-| SKY130 HD 1024 × 32 | Byte-local baseline | Enable port beside its buffer |
-| --- | ---: | ---: |
-| Routed die, µm | 368.46 × 2790.72 | 368.46 × 2790.72 |
-| Area, mm² / density, bits/mm² | 1.028269 / 31,867 | 1.028269 / 31,867 |
-| Independently checked routing DRC markers | 0 | 0 |
-| Signal connectivity | Fully routed | Fully routed |
-| Extracted TT setup-limited period, ns | 22.37854 | 18.23151 |
-| Setup / hold slack at 16.5 ns, ns | −2.937363 / +1.525081 | −0.951883 / +1.531708 |
-| TT workload power at 16.5 ns, mW | 64.03738 | 64.03047 |
-| Nominal antenna violations, nets / pins | 379 / 514 | 378 / 513 |
-| Nets / pins above 2× | 143 / 150 | 143 / 150 |
-| Largest antenna ratio / limit | 27.715725× | 27.715725× |
+| SKY130 HD 1024 × 32 | Byte-local baseline | Enable port beside its buffer | Receiver repairs and seven relocated ports |
+| --- | ---: | ---: | ---: |
+| Routed die, µm | 368.46 × 2790.72 | 368.46 × 2790.72 | 368.46 × 2790.72 |
+| Area, mm² / density, bits/mm² | 1.028269 / 31,867 | 1.028269 / 31,867 | 1.028269 / 31,867 |
+| Independently checked routing DRC markers | 0 | 0 | 0 |
+| Signal connectivity | Fully routed | Fully routed | Fully routed |
+| Extracted TT setup-limited period, ns | 22.37854 | 18.23151 | 18.23926 |
+| Setup / hold slack at 16.5 ns, ns | −2.937363 / +1.525081 | −0.951883 / +1.531708 | −0.952983 / +1.531776 |
+| TT workload power at 16.5 ns, mW | 64.03738 | 64.03047 | 63.94595 |
+| Nominal antenna violations, nets / pins | 379 / 514 | 378 / 513 | 290 / 415 |
+| Nets / pins above 2× | 143 / 150 | 143 / 150 | 19 / 19 |
+| Largest antenna ratio / limit | 27.715725× | 27.715725× | 26.017925× |
 
 The baseline has 3,403,816 µm of signal wire and 534,363 vias. The producer used OpenROAD `edf00dff99`. OpenROAD `93e80ffb10` reopened the DEF, confirmed connectivity and measured the same zero routing DRC count. Both stream-outs passed their geometric XOR. On the worst antenna net, bank 3's read mux drives input A3 of the 512-word mux on bit 4. OpenROAD measured 11,086.29 against a met4 limit of 400. [Cell area breakdown](./routed-cell-areas.csv)
 
-RTL and the producer's exact routed netlist each passed all 16 byte-write masks at every address and the ten address-bit checks. The independent export passed a second simulation with 384 checked reads and 128 masked writes in 512 cycles. The routed producer netlist SHA-256 is `31783fa2e57dad1f40cbae204538450517edac1ff3baff9d1a469fc4a41b538a`. Both columns have the same independent gate-netlist SHA-256, `98d48a3bda480328a507274dd90ead075477590d5667738f5a76e49465d077e2`. [Directed tests](../../verification/tests) · [Workload](./single_port_activity.v)
+RTL and the producer's exact routed netlist each passed all 16 byte-write masks at every address and the ten address-bit checks. The independent export passed a second simulation with 384 checked reads and 128 masked writes in 512 cycles. The routed producer netlist SHA-256 is `31783fa2e57dad1f40cbae204538450517edac1ff3baff9d1a469fc4a41b538a`. All three geometries export the same independent gate-netlist SHA-256, `98d48a3bda480328a507274dd90ead075477590d5667738f5a76e49465d077e2`. [Directed tests](../../verification/tests) · [Workload](./single_port_activity.v)
 
 The producer wrote three extracted SPEFs, nine Liberty models and nine SDFs. Standalone OpenSTA read all nine SDFs against the producer's routed gates. In each corner, 255,848 of 255,848 interconnect arcs and 116,895 of 116,895 timing checks were annotated. The SDFs cover 140,703 of 210,335 cell delay arcs. [SDF check](../../verification/check_sdf.tcl)
 
-DFFRAM's release validator matched 80 signal pins, the outline and the top name across LEF, DEF, routed gate netlists, nine Liberty models and three GDS files. The full SKY130 KLayout deck with FEOL, BEOL and off-grid checks enabled and SRAM exclusions disabled found **zero markers** in the byte-local DFFRAM GDS and **1300 markers** in the fresh OpenRAM GDS. The DFFRAM baseline's setup-limited period ranged from **15.898 ns** at fast/minimum RC to **39.005 ns** at slow/maximum RC. Hold slack was positive at all nine matched corners. One corner met setup at 16.5 ns. [Corner-by-corner results](./routed-corners.csv) · [Verification counts and view hashes](./routed-verification.json)
+DFFRAM's release validator checked the finished product directory and matched 80 signal pins, the outline and the top name across LEF, DEF, routed gate netlists, nine Liberty models and three GDS files. Full Magic DRC reported zero violations. Netgen matched the extracted circuit uniquely with zero device, net, pin or property differences. The SKY130 KLayout deck with FEOL, BEOL and off-grid checks enabled and SRAM exclusions disabled found **zero markers** in the byte-local DFFRAM GDS and **1,300 markers** in the fresh OpenRAM GDS. The DFFRAM baseline's setup-limited period ranged from **15.898 ns** at fast/minimum RC to **39.005 ns** at slow/maximum RC. Hold slack was positive at all nine matched corners. One corner met setup at 16.5 ns. [Corner-by-corner results](./routed-corners.csv) · [Verification counts and view hashes](./routed-verification.json)
 
-Both columns use nominal extracted RC, 1.80 V, 25 °C, 3.3 ns input and output delays, 0.25 ns clock uncertainty and 0.0334 pF output load. Power uses per-driver activity for 34,816 tristate drivers. The baseline had 31,839 slew and 28,059 capacitance violations at TT. Its limiting path starts at `EN0` and ends at a byte write clock gate. Moving the east-side port from y = 88.74 to 2435.42 µm shortened its wire from 2765.28 to 25.58 µm. The revised route has 31,836 slew and 28,059 capacitance violations. [Exact two-hunk enable-port change](./enable-route.patch) · [Measurement script](./measure_single.sh) · [Timing and workload constraints](./single_port.sdc)
+All three DFFRAM estimates use nominal extracted RC, 1.80 V, 25 °C, 3.3 ns input and output delays, 0.25 ns clock uncertainty and 0.0334 pF output load. Power uses per-driver activity for 34,816 tristate drivers. The baseline had 31,839 slew and 28,059 capacitance violations at TT. Its limiting path starts at `EN0` and ends at a byte write clock gate. Moving the east-side port from y = 88.74 to 2435.42 µm shortened its wire from 2765.28 to 25.58 µm. The enable-only route has 31,836 slew and 28,059 capacitance violations. The third column combines the receiver repairs with relocating that enable and six read data ports. Its corresponding counts are 31,833 and 28,054. [Exact two-hunk enable-port change](./enable-route.patch) · [Measurement script](./measure_single.sh) · [Timing and workload constraints](./single_port.sdc)
 
-On the byte-local detailed route, the first pass of met5 jumpers reduced the nets above 2× from 143 to 39 and raised the worst ratio from 27.716× to 40.579×. Selecting independently measured repairs per net across several trials reduced both numbers to **22 nets and 26.018×**. The combined route passed an independent connectivity and routing DRC check. [Detailed-route results and DEF hashes](./routed-antenna.csv) · [Jumper generation](../orram/antenna_jumpers.py) · [Repair selection](../orram/retain_antenna_repairs.py)
+On the byte-local detailed route, the first pass of met5 jumpers reduced the nets above 2× from 143 to 39 and raised the worst ratio from 27.716× to 40.579×. Selecting independently measured repairs per net brought those figures to 22 nets and 26.018×. Four receiver-access bridges then reduced the count to **19 nets and 19 pins above 2×**, with a **26.018×** peak. The resulting DEF passed independent connectivity and routing DRC checks. Applying the published patch to the baseline reproduces that DEF byte for byte. [Detailed-route results and hashes](./routed-antenna.csv) · [Exact antenna repair](./antenna-access.patch) · [Combined port and route update](./antenna-ports.patch) · [Jumper generation](../orram/antenna_jumpers.py)
+
+Seventeen of the 19 remaining nets drive a read mux and already have one diode on the signal net. The Manhattan distance between the receiver and diode placement origins ranges from 177.34 to 1,796.12 µm, with a median of 894.08 µm. On the worst met4 net the separation is 852.82 µm. These measurements identify the mux inputs to target when placing diodes beside their receivers. The other two nets drive a clock buffer and a decoder gate. [All 19 receivers, routed wirelengths, diode coordinates and ratios](./antenna-remaining.csv)
+
+On the baseline, 618 signal nets use met5. The siPath SKY130 embedded importer rejected this DEF because it reserves met5 for parent routing. The same routing-layer check accepted the released 256 × 32 1RW child as met4. Four such children passed the banked 4 KiB gate simulation. Parent physical implementation remains open. [siPath importer](https://github.com/shalan/sipath/blob/main/plugins/dffram/sipath_dffram/import_run.py) · [Verified banked wrapper](./DFFRAM1024x32_1RW_banked.v)
+
+### DFFRAM and native ORRAM after detailed routing
+
+| SKY130 HD, 1024 × 32, four byte-write enables | DFFRAM byte-local | ORRAM positive latch, column mux 4 |
+| --- | ---: | ---: |
+| Routed area, mm² | 1.028269 | 1.014591 |
+| Routed density, bits/mm² | 31,867 | 32,297 |
+| Signal wire, µm | 3,403,817 | 2,434,485 |
+| Signal vias | 534,363 | 453,630 |
+| Producer routing violations | 0 | 0 |
+| Independent routing DRC markers after DEF import | 0 | 85 |
+| Full KLayout GDS DRC markers, original DEF export | 0 | 85 |
+| Nominal antenna violations, nets / pins | 379 / 514 | 122 / 166 |
+| Nets / pins above 2× | 143 / 150 | 25 / 25 |
+| Largest antenna ratio / limit | 27.715725× | 3.899300× |
+| TT setup-limited period, ns | 22.37854 | 37.26135 |
+| Setup / hold slack at 16.5 ns, ns | −2.93736 / +1.52508 | −20.75772 / −14.94037 |
+| TT workload power, mW | 64.03738 | 43.47954 |
+| Clock group within that power, mW | 36.94074 | 13.18117 |
+| Extracted clock port load, pF | 0.394894 | 18.901613 |
+| Slew / capacitance violations at TT | 31,839 / 28,059 | 117,850 / 34,104 |
+
+OpenRCX extracted the detailed routes with the same nominal SKY130 rules. OpenSTA used the same TT library, 16.5 ns clock, parent I/O assumptions and 512-cycle workload. Both gate netlists passed 384 checked reads and 128 masked writes. Each tristate output received its own selected-driver activity. Both producers reported a connected route. DFFRAM had a **39.9% shorter setup period**, **1.35% larger die** and **47.3% higher workload power**. Power is the estimated macro power at a common clock. A negative hold slack persists in ORRAM at its longer setup-limited period. [Detailed-route PPA and view hashes](./routed-ppa.csv) · [Parent constraints](./single_port.sdc) · [Activity workload](./single_port_activity.v)
+
+DFFRAM had a shorter setup period at **all nine** matched process, voltage, temperature and RC combinations. Its setup-limited periods spanned **15.898–39.005 ns** and its hold slack was positive at all nine. ORRAM spanned **24.549–57.059 ns**, with hold slack from **−23.394 to −8.206 ns**. At 16.5 ns, DFFRAM met setup in one corner and ORRAM in zero. [All 18 setup, hold and electrical measurements](./routed-corners.csv)
+
+DFFRAM registers its output. Its limiting setup path runs from the enable port to a byte write clock gate. ORRAM's read output is combinational. Its limiting path runs from a storage latch through a tristate driver and read mux to the output. The ORRAM path report assigned 20.93 ns to propagated clock arrival at the launching latch. The clock group accounts for 57.7% of DFFRAM's workload power and 30.3% of ORRAM's. ORRAM's extraction covered 47,710 nets. DFFRAM's only 257 unannotated driver pins are unused high outputs of tie-low cells. [Timing, electrical counts and power](./routed-ppa.csv)
+
+The positive-latch ORRAM producer netlist passed full-word retention and all 16,384 masked writes and readbacks. Its native OpenDB passed an independent routing DRC. Exporting with its default 100 DEF units per µm introduced 85 spacing markers, 84 on li1 and one on met1. Both OpenROAD and the full KLayout GDS deck found them. Exporting the same database at 1,000 DEF units per µm preserved the original routing. **Both independent DEF routing DRC and full KLayout GDS DRC then reported zero markers.** The placement check also identified blocked routing layers on 1,536 ORRAM byte clock gates. On the default DEF, the worst antenna ratio was 1,559.72 against a met1 limit of 400 on the write select for word 194. [ORRAM physical and gate verification](./orram-routed-verification.json) · [Retention and mask test](./orram_single_retention.v)
+
+To match native ORRAM's macro power at this workload, DFFRAM would need to save **20.558 mW**. The clock-group difference alone is **23.760 mW**. DFFRAM's clock input drives one buffer and its internal clock group switches 24.978 mW. ORRAM's clock input drives 4,096 byte gates and one inverter directly. The table's clock port loads combine nominal SPEF capacitance and TT Liberty input pin capacitances. An integrated parent pays the cost of driving that port. [Extracted power breakdown and clock loading](./routed-ppa.csv)
+
+ORRAM's built-in report printed a maximum path delay of 24.176 ns, a minimum path delay of 0.047 ns and 8.107 mW at a 24.176 ns clock. Its Tcl command estimates global-routing parasitics, then uses the maximum path delay to set the clock for its power estimate. The table above uses extracted parasitics and workload activity for both designs. Extracting ORRAM a second time from its default DEF reproduced the 37.261 ns TT period and gave 43.47936 mW. [Native ORRAM timing and power report](https://github.com/The-OpenROAD-Project/OpenROAD/blob/93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b/openroad/ram/src/ram.tcl#L575-L584) · [Matched extraction and measurement](./measure_single.sh)
+
+### DFFRAM and ORRAM with global-route parasitics
+
+| TT, 16.5 ns workload | DFFRAM byte-local | Native ORRAM, positive latch, mux 4 |
+| --- | ---: | ---: |
+| Macro area, mm² | 1.028269 | 1.014591 |
+| Setup-limited period, ns | 14.46429 | 27.55652 |
+| Setup / hold slack at 16.5 ns, ns | +1.020964 / +2.338001 | −11.052983 / −4.795032 |
+| Workload power, mW | 48.60895 | 38.55670 |
+| Estimated signal wire, µm | 4,295,146 | 3,009,815 |
+
+Both estimates use OpenROAD `93e80ffb10`, nominal global-route parasitics, the same parent constraints and the same 512-cycle workload. Both routes had zero global overflow and both gate models passed 384 read checks and 128 masked writes. DFFRAM had a 47.5% shorter estimated setup period. ORRAM had lower estimated power and a smaller die. Its nominal placement check flagged blocked routing layers on 1,536 clock-gate instances. ORRAM has a combinational read output and DFFRAM a registered output. The limiting setup path on both designs was a write control path. [Matched timing, power, gate netlist hashes and verification](./global-ppa.csv)
+
+OpenSTA attributed 26.031 mW of DFFRAM's estimate to the clock group, compared with 9.412 mW for ORRAM. The input loads matter for a parent design. DFFRAM's clock port drives one buffer with a combined 0.145 pF of pin and wire capacitance. ORRAM's clock port drives 4,096 byte clock gates and one inverter, totaling 18.618 pF. These loads combine the nominal SPEF wire capacitance with the TT Liberty pin capacitances. In the extracted DFFRAM baseline, the clock group accounted for 36.941 mW, or 57.7% of macro power. [Clock loads and group power](./global-ppa.csv)
+
+Both in-memory databases use 1,000 coordinate units per µm. The global router's wirelength message divides by the DEF units, which are 1,000 for DFFRAM and 100 for native ORRAM. The ORRAM message printed 30,098,145. Converting from its DEF scale gives 3,009,814.5 µm at the precision of that message. The detailed-route table sums actual segments in each DEF's declared units. [Global router calculation](https://github.com/The-OpenROAD-Project/OpenROAD/blob/93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b/openroad/grt/src/GlobalRouter.cpp#L5024-L5049) · [Global-route harness](./global_timing.tcl)
 
 ## Building 4 KiB from hard macros
 
@@ -154,8 +207,51 @@ read_db ram.odb
 write_def ram.def
 TCL
 sh "$bench/1024x32/measure_single.sh" dffram "$PWD" measured
-mkdir enable
+mkdir enable antenna combined
 patch -l -s -o enable/ram.def ram.def < "$bench/1024x32/enable-route.patch"
+patch -s -o antenna/ram.def ram.def < "$bench/1024x32/antenna-access.patch"
+patch -l -s -o combined/ram.def antenna/ram.def < "$bench/1024x32/antenna-ports.patch"
+```
+
+For the native ORRAM detailed route, use the same pinned OpenROAD and PDK, starting in an empty directory. The producer writes the database and gates consumed by the extraction. These commands use the positive latch and run all 16 masks on every address.
+
+```sh
+export WORDS=1024 BITS=32 READ_PORTS=0 COLUMN_MUX=4 USE_LATCH=1
+export ORRAM_STORAGE=sky130_fd_sc_hd__dlxtp_1 ROUTED_LEF="$PWD/ram.lef" ROUTED_PREFIX="$PWD/ram"
+openroad -threads 2 -no_init -exit "$bench/orram/outline.tcl" > native.log
+cells="$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/verilog"
+iverilog -g2012 -DFUNCTIONAL -I "$cells" -s orram_single_retention \
+  -Porram_single_retention.MASK_PASSES=16 -o masks.vvp "$cells/primitives.v" \
+  "$bench/1024x32/orram_single_retention.v" ram.v
+vvp masks.vvp
+sh "$bench/1024x32/measure_single.sh" orram "$PWD" measured
+```
+
+To preserve the native routing coordinates when writing an ORRAM DEF, use the technology database scale before exporting the same ODB.
+
+```tcl
+read_db ram.odb
+set block [ord::get_db_block]
+set tech [[ord::get_db] getTech]
+$block setDefUnits [$tech getDbUnitsPerMicron]
+write_def ram-precision.def
+```
+
+For the matched global estimates, set `TOP=RAM1024` and `PLACED_DEF` to the byte-local post-PDN DEF. For native ORRAM, run the same commands in a separate directory with `TOP=RAM1024x32`. The harness selects the passing positive latch and mux 4 and stops at global routing.
+
+```sh
+export TOP SDC="$bench/1024x32/single_port.sdc"
+openroad -threads 2 -no_init -exit "$bench/1024x32/global_timing.tcl" > global.log
+cells="$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/verilog"
+set --
+if [ "$TOP" = RAM1024x32 ]; then set -- -DORRAM; fi
+iverilog -g2012 -DFUNCTIONAL "$@" "-DRAM_TOP=$TOP" -I "$cells" -s single_port_activity \
+  -o workload.vvp "$cells/primitives.v" "$bench/1024x32/single_port_activity.v" ram.v
+vvp workload.vvp
+python3 "$bench/orram/tristate_activity.py" ram.v activity.vcd drivers.tsv
+NETLIST="$PWD/ram.v" SPEF="$PWD/global.spef" PVT=tt_025C_1v80 SWEEP_SETUP_PERIOD=1 \
+  ACTIVITY_VCD="$PWD/activity.vcd" TRISTATE_ACTIVITY="$PWD/drivers.tsv" ACTIVITY_SCOPE=single_port_activity/dut \
+  openroad -threads 1 -no_init -exit "$bench/orram/sta_from_spef.tcl" > tt.log
 ```
 
 From the repository root, export `PDK_ROOT` as the absolute path to a directory containing `sky130A`. The tests use Icarus Verilog and the SKY130 HD functional cell models. Unpack the DFFRAM children and verify the checksums before simulation.

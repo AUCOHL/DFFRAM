@@ -1,0 +1,83 @@
+{
+  "macro": "RAM1024x32",
+  "technology": "sky130A",
+  "standard_cell_library": "sky130_fd_sc_hd",
+  "pdk_commit": "8afc8346a57fe1ab7934ba5a6056ea8b43078e71",
+  "openroad_commit": "93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b",
+  "port": "1RW with four byte write enables",
+  "storage_cell": "sky130_fd_sc_hd__dlxtp_1",
+  "column_mux": 4,
+  "diode_instances": 0,
+  "routed_gate_simulation": {
+    "retention_passed": true,
+    "masked_write_readbacks": 16384,
+    "activity_cycles": 512,
+    "workload_masked_writes": 128,
+    "workload_checked_reads": 384,
+    "producer_netlist_sha256": "4c2c0eeffa8a345dd01dfc51f28cd5f087d1f5527ae5aa3f3d27fd9fc7db14d9",
+    "reimported_netlist_sha256": "63e6cac52ee9ce22a4b8b9915918b5797dd471089d20fb4db0d0d90b1cb37ce4"
+  },
+  "native_routed_database": {
+    "routed": true,
+    "producer_router_violations": 0,
+    "independent_drc_markers": 0,
+    "database_units_per_micron": 1000,
+    "nominal_openrcx_nets": 47710,
+    "builtin_max_path_ns": 24.176,
+    "builtin_min_path_ns": 0.047,
+    "builtin_power_mw_at_maximum_path_period": 8.106627
+  },
+  "default_def": {
+    "units_per_micron": 100,
+    "sha256": "032b2390669419e0c5cc33b9945d21e993a8d71a3519e77354d3a478c6331438",
+    "connected_on_reimport": true,
+    "independent_spacing_markers": {
+      "li1": 84,
+      "met1": 1
+    },
+    "independent_drc_sha256": "76414a0a1f991d824820fbe43941170f9ab051db9e9c5311afaaf2191e8af228",
+    "blocked_layer_clock_gate_instances": 1536,
+    "antenna": {
+      "nominal_nets": 122,
+      "nominal_pins": 166,
+      "above_2x_nets": 25,
+      "above_2x_pins": 25,
+      "worst_measured": 1559.72,
+      "worst_limit": 400.0,
+      "worst_multiple": 3.8993,
+      "layer": "met1",
+      "net": "rw_sel_p0.select_wr194",
+      "pin": "storage_194_0_24.word_and/A",
+      "report_sha256": "770ce737de5f353d1d5578ee2d105509f470154add15da8f021607372f3fd235"
+    },
+    "gds": {
+      "klayout_markers": 85,
+      "rule_counts": {
+        "li.3": 84,
+        "m1.2": 1
+      },
+      "report_sha256": "d8433a00cae4003c06db33630c0ce0c226c7594585c29c601f98a6780e07c0f7",
+      "gds_sha256": "4ee1587cf32bd7d46f84d4525d747cc0b4694f819e138c82e8874337f58c7a48"
+    }
+  },
+  "full_precision_def": {
+    "units_per_micron": 1000,
+    "same_producer_odb": true,
+    "sha256": "6295b3ed47125cdacbf33b8886dfa554dc20e82788d30319749d721473ee10ec",
+    "connected_on_reimport": true,
+    "independent_routing_drc_markers": 0,
+    "gds": {
+      "klayout_markers": 0,
+      "rule_counts": {},
+      "report_sha256": "238e2fd03d9de29fe5ec5d2142d271bac2759948684590a6785ff5a19face28a",
+      "gds_sha256": "1e6a54594d46f9c438ba7d16124fbdc468085e052e1df10ca18e4ca9702f3505"
+    }
+  },
+  "klayout_deck": {
+    "file": "sky130A_mr.drc",
+    "feol": true,
+    "beol": true,
+    "offgrid": true,
+    "sram_exclude": false
+  }
+}
