@@ -1,0 +1,7 @@
+ports,storage_cell,column_mux,stage,width_um,height_um,bits_per_mm2,simulation,observation,netlist_sha256
+1RW,automatic (dlxtn_1),4,placement,1445.78,701.76,32296.77,fail,"word 0 with writes disabled: expected 12345678, got deadbeef",23dabf8a3cb11865094431367e14ec403e6c9fea45f0e201efe50905f866c444
+1RW,dlxtp_1,1,placement,375.82,2790.72,31243.08,pass,"PASS 1024x32 native 1RW retention, full-word and masked readbacks at every address",0b90ea3ba5713bfb527400bb836e3474a3743cc4c35ed4d10bc23948b112016e
+1RW,dlxtp_1,2,placement,737.84,1398.08,31765.50,pass,"PASS 1024x32 native 1RW retention, full-word and masked readbacks at every address",c133d2f4be00708b7c2fc28111e47a97f53f6165af983e92337c0529f31a9125
+1RW,dlxtp_1,4,placement,1445.78,701.76,32296.77,pass,"PASS 1024x32 native 1RW retention, full-word and masked readbacks at every address",5879a08dc55e7b8311662e4f6355dfd982cb87244f10e555731e711245e9f5ee
+1RW1R,dlxtp_1,1,placement,522.10,2790.72,22489.51,pass,"Passed 512 measured cycles, 128 writes, 896 reads",64905e3f298a0fd511f0d99c2726a7f9bfb81e55da12681d4233f24baac387da
+1RW1R,dlxtp_1,4,placement,1940.74,701.76,24059.91,fail,"Cycle 0 port 1 addr=113 expected=8868f1ea got=XXXXfXXX, port 0 addr=200 mask=6 data=48f631bc",209b58fdbab381d7d83307f71ff8e87e72906af6bdb5a9f8e3b5197cf896c7e9

@@ -63,6 +63,13 @@ the right side. This folds the byte layout into half as many rows and
 changes the macro aspect ratio. All three layouts use the existing tap
 spacing and macro halo.
 
+For SKY130 HD 1RW, `--receiver-diode-map receivers.csv` places protection
+diodes next to named bank inputs in the byte, paired or bit-column layout.
+The map has `net,pin` columns and uses the flattened gate names. The placer
+reuses a diode on the same net or adds an HD `diode_2` and connects its
+signal and supplies. The 32-word example covers a reused address diode and
+new diodes on two input buffers. [Example receiver map](../verification/tests/receiver_diodes_1rw.csv)
+
 ```sh
 ./dffram.py -p sky130A -s sky130_fd_sc_hd --word-rows byte --compact-read-drivers 128x32
 ```
@@ -127,6 +134,27 @@ For a full list of options, please invoke:
 ```sh
 ./dffram.py --help
 ```
+
+### Pin placement and detailed-route antenna feedback
+
+`--pin-placement wirelength` lets OpenROAD assign the macro ports to legal boundary tracks after PlaceRAM has placed the cells. Ports may change side and order. Use the generated LEF when integrating the macro. The default `ordered` mode follows the model's `pin_order.cfg`.
+
+For SKY130 HD, `--antenna-feedback 2` checks the detailed wires and writes the bank-control inputs whose measured antenna ratio exceeds twice the foundry limit. Use two run tags to compare the original route with a new placement. This example builds a 128 × 32 RAM with a read/write port and an independent read port.
+
+```sh
+set -- -p sky130A -s sky130_fd_sc_hd -v 1RW1R --banked-dual-read \
+  --pin-placement wirelength --antenna-feedback 2 -c DRT_THREADS=4
+runs=build/sky130A-sky130_fd_sc_hd-latch/RAM128_1RW1R/runs
+./dffram.py "$@" --run-tag baseline 128x32
+./dffram.py "$@" --run-tag receivers --propose-jumpers \
+  --receiver-diode-map "$runs"/baseline/*-dffram-antennafeedback/receivers.csv 128x32
+```
+
+For a single-port 1024 × 32, use `--word-rows byte --compact-read-drivers`, top `RAM1024` and size `1024x32` in both passes. The feedback map also supports paired or bit-column 1RW placement. Keep the size, variant and synthesis options consistent across passes. PlaceRAM checks each named input against its net, reuses a diode already connected to that net when available, and places the diode beside the receiver.
+
+Each `*-dffram-antennafeedback` directory contains the OpenROAD `antenna.rpt`, the placeable inputs in `receivers.csv`, and flagged terminals outside the bank controls in `other-terminals.csv`. The native violation counts, counts above the chosen multiple, and highest failing multiple are in `or_metrics_out.json`. The ceiling is strict. A receiver at exactly 2× stays outside the feedback map and still contributes to the nominal foundry count.
+
+`--propose-jumpers` also writes the audited `ram.def`, a trial layout in `jumpers/ram.def`, and the proposed via locations in `jumpers/jumps.csv`. The generator respects `RT_MAX_LAYER` (met4 by default on SKY130 HD). The normal flow continues with the original detailed route. Before using a trial layout, reopen it, check connectivity and routing DRC, compare the per-net and worst antenna ratios, and regenerate timing and physical views from the accepted wires. [Independent checks and per-net selection](../benchmarks/orram/receiver-diodes.md#using-a-prior-route-to-place-diodes) · [Compiler measurements](../benchmarks/1024x32/README.md#compiler-feedback-results)
 
 ### Secret Menu
 DFFRAM supports a number of secret options you can use to further customize your experience. They are all passed as environment variables:

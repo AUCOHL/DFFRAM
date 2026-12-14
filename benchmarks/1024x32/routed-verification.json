@@ -1,0 +1,92 @@
+{
+  "macro": "RAM1024",
+  "technology": "sky130A",
+  "standard_cell_library": "sky130_fd_sc_hd",
+  "pdk_commit": "8afc8346a57fe1ab7934ba5a6056ea8b43078e71",
+  "design_source": "03fa75b10cc89ae08ad86c8b87eaa3be4a8653d2",
+  "geometry": "byte-local baseline",
+  "producer_openroad": "edf00dff99",
+  "independent_openroad": "93e80ffb10",
+  "bytes": 4096,
+  "words": 1024,
+  "width": 32,
+  "port": "1RW with four byte write enables",
+  "die_um": [
+    368.46,
+    2790.72
+  ],
+  "detailed_route": {
+    "route__drc_errors": 0,
+    "route__wirelength": 3403816,
+    "route__vias": 534363,
+    "design__disconnected_pin__count": 0
+  },
+  "independent_routing": {
+    "design_is_routed": true,
+    "drc_markers": 0
+  },
+  "gds": {
+    "klayout_drc_markers": 0,
+    "deck": "sky130A_mr.drc",
+    "deck_options": {
+      "feol": true,
+      "beol": true,
+      "offgrid": true,
+      "sram_exclude": false
+    },
+    "klayout_report_sha256": "ce39fab07ddcd742e6547d19a0ea0cc30f90b1a8b2f63c57efa2300eee6bc049",
+    "streamout_xor_differences": 0,
+    "klayout_gds_sha256": "0515c0ff07669c2d58c02bc4de93fd60d7e82af10dd886ba60b3a8617af91a55",
+    "magic_gds_sha256": "7423c5b26712ab4525e9b73792c2a9e7a63dd6c374fcfe523de14e9b605a7750",
+    "magic_drc_violations": 0
+  },
+  "functional_verification": {
+    "rtl_and_producer_routed_gate_tests_passed": true,
+    "address_bits_checked": 10,
+    "masked_write_readbacks_per_test": 16384,
+    "routed_gate_netlist_sha256": "31783fa2e57dad1f40cbae204538450517edac1ff3baff9d1a469fc4a41b538a",
+    "independent_gate_netlist_sha256": "98d48a3bda480328a507274dd90ead075477590d5667738f5a76e49465d077e2",
+    "workload_cycles": 512,
+    "workload_checked_reads": 384,
+    "workload_masked_writes": 128
+  },
+  "matched_views": {
+    "signal_pins": 80,
+    "gds": 3,
+    "liberty": 9,
+    "spef": 3,
+    "sdf": 9,
+    "spice": 1
+  },
+  "sdf_annotation_per_corner": {
+    "cell_delay": {
+      "annotated": 140703,
+      "total": 210335
+    },
+    "interconnect": {
+      "annotated": 255848,
+      "total": 255848
+    },
+    "timing_check": {
+      "annotated": 116895,
+      "total": 116895
+    }
+  },
+  "lvs": {
+    "design__lvs_device_difference__count": 0,
+    "design__lvs_net_difference__count": 0,
+    "design__lvs_property_fail__count": 0,
+    "design__lvs_error__count": 0,
+    "design__lvs_unmatched_device__count": 0,
+    "design__lvs_unmatched_net__count": 0,
+    "design__lvs_unmatched_pin__count": 0
+  },
+  "extracted_spice_sha256": "476b216c4a6212f3e73336dc85216e171de7ffeb048092dd4aad30fc301de394",
+  "experimental_view_archive": {
+    "filename": "RAM1024-SKY130-1RW-byte-views.tar.xz",
+    "bytes": 115191376,
+    "verified_payloads": 32,
+    "sha256": "4d71e31ffd023d258ee7ab8f85ca4a6fdfff43cf0e4a1ed2ac8873f88273eb91",
+    "gds_streams_in_archive": 1
+  }
+}

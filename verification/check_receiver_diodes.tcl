@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-# Check the one reused diode and two new diodes in the SKY130 HD test fixture.
+# Check the one reused diode and two new diodes in each SKY130 HD test fixture.
 read_db $::env(INPUT_ODB)
 check_placement -verbose
 set inputs [open $::env(RECEIVER_MAP) r]
 gets $inputs
-set expected {DIODE_A1[0].__cell__ DFFRAM_ANTENNA_1 DFFRAM_ANTENNA_2}
+set reused {DIODE_A1[0].__cell__}
+if {[info exists ::env(REUSED_DIODE)]} {set reused $::env(REUSED_DIODE)}
+set expected [list $reused DFFRAM_ANTENNA_1 DFFRAM_ANTENNA_2]
 set block [ord::get_db_block]
 set instances [dict create]
 foreach inst [$block getInsts] {

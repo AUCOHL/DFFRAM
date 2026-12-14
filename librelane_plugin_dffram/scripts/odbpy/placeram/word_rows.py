@@ -85,18 +85,28 @@ class WordRows(Placeable):
                 key=lambda inst: (-inst.getMaster().getWidth(), inst.getName()),
             )
 
+    def protection_diodes(self):
+        if not self.receiver_diode_map:
+            return {}, set()
+        cells = [cell for group in self.controls.values() for cell in group]
+        return receiver_diodes(cells, self.receiver_diode_map)
+
     def byte_controls(self):
         byte_count = len(self.words[0].bytes)
-        bank_order = [
-            (range(first, end), cell)
-            for first, end, cells in self.control_groups()
-            for cell in cells
-        ]
+        companions, assigned = self.protection_diodes()
+        bank_order = []
+        for first, end, cells in self.control_groups():
+            rows = range(first, end)
+            for cell in cells:
+                if cell.getName() in assigned:
+                    continue
+                diodes = companions.get(cell.getName(), ())
+                width = cell.getMaster().getWidth()
+                width += sum(diode.getMaster().getWidth() for diode in diodes)
+                bank_order.append((rows, cell, diodes, width))
         # A wide top-level buffer placed last can set the width of the entire die.
         # Try it earlier while preserving the eligible bank rows for every cell.
-        width_order = sorted(
-            bank_order, key=lambda item: -item[1].getMaster().getWidth()
-        )
+        width_order = sorted(bank_order, key=lambda item: -item[3])
         bank_width, bank_controls = self.distribute_bytes(bank_order, byte_count)
         width, controls = self.distribute_bytes(width_order, byte_count)
         return controls if width < bank_width else bank_controls
@@ -105,7 +115,7 @@ class WordRows(Placeable):
         controls = [[[] for _ in range(byte_count)] for _ in self.words]
         lane_widths = [[0] * byte_count for _ in self.words]
         row_widths = [0] * len(self.words)
-        for eligible_rows, cell in ordered_cells:
+        for eligible_rows, cell, diodes, width in ordered_cells:
             lane = byte_lane(cell, byte_count)
             if lane is None:
                 row = min(eligible_rows, key=row_widths.__getitem__)
@@ -115,8 +125,7 @@ class WordRows(Placeable):
                 row = min(
                     eligible_rows, key=lambda i: (row_widths[i], lane_widths[i][lane])
                 )
-            controls[row][lane].append(cell)
-            width = cell.getMaster().getWidth()
+            controls[row][lane].append((cell, diodes))
             lane_widths[row][lane] += width
             row_widths[row] += width
         return max(row_widths), controls
@@ -129,10 +138,7 @@ class WordRows(Placeable):
         rows = row_list[start_row : start_row + count // 8 * 9]
         word_rows = [i // 8 * 9 + i % 8 + (i % 8 >= 4) for i in range(count)]
         byte_count = len(self.words[0].bytes)
-        companions, assigned = {}, set()
-        if self.receiver_diode_map:
-            controls = [cell for cells in self.controls.values() for cell in cells]
-            companions, assigned = receiver_diodes(controls, self.receiver_diode_map)
+        companions, assigned = self.protection_diodes()
         groups = defaultdict(list)
         for first, end, cells in self.control_groups():
             bank_rows = rows[first // 8 * 9 : end // 8 * 9]
@@ -146,18 +152,7 @@ class WordRows(Placeable):
         def place_controls(key):
             for cell, eligible in groups[key]:
                 row = min(eligible, key=lambda row: row.width)
-                diodes = companions.pop(cell.getName(), ())
-                if diodes:
-                    middle = (len(diodes) + 1) // 2
-                    cluster = [*diodes[:middle], cell, *diodes[middle:]]
-                    width = sum(inst.getMaster().getWidth() for inst in cluster)
-                    fits_between_taps = width <= row.tap_distance
-                    if fits_between_taps:
-                        row.tap(width)
-                    for inst in cluster:
-                        row.place(inst, ignore_tap=fits_between_taps)
-                else:
-                    row.place(cell)
+                row.place_with_diodes(cell, companions.pop(cell.getName(), ()))
 
         for byte in range(byte_count):
             for bit in range(8):

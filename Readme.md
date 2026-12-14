@@ -38,15 +38,19 @@ For **single-port (1RW) RAM**, the byte-local DFFRAM placer achieved 31,636 and 
 
 | Port configuration | Available hardened sizes (words × bits) | Views |
 | --- | --- | --- |
-| SKY130 HD 1RW RAM | 32 × 8, 32 × 16, 32 × 32, 128 × 32, 256 × 8, 256 × 16, 256 × 32 | [Release 2026.12.12r2](https://github.com/AUCOHL/DFFRAM/releases/tag/2026.12.12r2) |
-| SKY130 HD 2R1W register file | 32 × 32 | [Same release archive](https://github.com/AUCOHL/DFFRAM/releases/tag/2026.12.12r2) |
+| SKY130 HD 1RW RAM | 32 × 8, 32 × 16, 32 × 32, 128 × 32, 256 × 8, 256 × 16, 256 × 32 | [Release 2026.12.13](https://github.com/AUCOHL/DFFRAM/releases/tag/2026.12.13) |
+| SKY130 HD 2R1W register file | 32 × 32 | [Same release archive](https://github.com/AUCOHL/DFFRAM/releases/tag/2026.12.13) |
 | SKY130 HD 1RW1R RAM, experimental | 128 × 32, 256 × 32 | [512 B bundle](./benchmarks/orram/receiver-layouts/RAM128_1RW1R-views.tar.xz?raw=1) · [1 KiB bundle](./benchmarks/orram/receiver-layouts/RAM256_1RW1R-views.tar.xz?raw=1) |
 
-Each release configuration includes GDS, LEF, gate netlists, Liberty, SDF, SDC, SPEF and SPICE. All 272 payload files matched the eight checksum manifests. The 1 KiB single-port LEF is `artifacts/merged-artifacts/256x32_DEFAULT/lef/RAM256.lef`. All 26 release CI jobs passed, including 14 RTL configurations, eight hardenings with OpenSTA SDF readback and the package check. [Download the release archive](https://github.com/AUCOHL/DFFRAM/releases/download/2026.12.12r2/merged-artifacts.tgz) · [Release CI](https://github.com/AUCOHL/DFFRAM/actions/runs/48997174460)
+Each release configuration includes GDS, LEF, gate netlists, Liberty, SDF, SDC, SPEF and SPICE. All 272 payload files matched the eight checksum manifests. The 1 KiB single-port LEF is `artifacts/merged-artifacts/256x32_DEFAULT/lef/RAM256.lef`. All 26 release CI jobs passed, including 14 RTL configurations, eight hardenings with OpenSTA SDF readback and the package check. [Download the release archive](https://github.com/AUCOHL/DFFRAM/releases/download/2026.12.13/merged-artifacts.tgz) · [Release CI](https://github.com/AUCOHL/DFFRAM/actions/runs/49140807299)
 
 Each experimental dual-port bundle contains GDS, LEF, DEF, gate netlists, SDC, extracted SPICE, three SPEFs, nine Liberty models and nine SDFs. The companion `macro.yaml` binds the views to siPath corners and records the electrical signoff result. [Contents, manifests and checksums](./benchmarks/orram/receiver-diodes.md#downloading-the-verified-macro-views)
 
 The compiler supports depths of **8, 32, 128, 256, 512, 1024 and 2048 words**, and widths from **8 to 64 bits in steps of eight**, for both 1RW and 1RW1R. The largest x32 RAM is **2048 × 32 (8 KiB)**. The largest overall is **2048 × 64 (16 KiB)**. We elaborated the banked dual-port RTL at both maxima. Routed dual-port verification covers the two downloadable sizes above. [Supported shapes](./models/ram/config.yml) · [Elaboration and timing views](./benchmarks/orram/1rw1r.md#macro-timing-views)
+
+The monolithic **1024 × 32 (4 KiB) SKY130 1RW** finished hardening at **31,867 routed bits/mm²**. RTL and the producer's routed gates passed all 16 byte masks at every address. Full Magic and KLayout DRC, stream-out XOR and Netgen LVS each reported zero errors. The baseline exceeds the 2× antenna target on 143 nets, with a 27.716× peak, and has slew and capacitance violations. The 4 KiB macro is experimental. [GDS, gate and nine-corner verification](./benchmarks/1024x32/README.md#monolithic-1rw-post-layout-results)
+
+At 4 KiB, the routed DFFRAM and native ORRAM measured **1.02827 and 1.01459 mm²**. Under matched TT extraction and a 512-cycle workload, their setup-limited periods were **22.379 and 37.261 ns**, their hold slacks at 16.5 ns were **+1.525 and −14.940 ns**, and their estimated powers were **64.037 and 43.480 mW**. A revised DFFRAM route with receiver repairs and seven relocated ports reached **18.239 ns** and **63.946 mW** with zero routing DRC. Nineteen nets still exceeded 2×, with a 26.018× peak. The generated OpenRAM occupied **0.28423 mm²**. Its 8.271 ns period comes from analytical Liberty and the full GDS deck reported 1,300 markers. [Matched post-route PPA](./benchmarks/1024x32/README.md#dffram-and-native-orram-after-detailed-routing) · [OpenRAM generation and measurements](./benchmarks/1024x32/README.md#native-openram-1rw-layout)
 
 ## Installation and usage
 
@@ -58,6 +62,8 @@ nix develop
 ```
 
 For banked 1RW1R, add `-v 1RW1R --banked-dual-read`. The measured antenna repairs also use a receiver map and post-route metal jumps. [Installation and build options](./docs/Usage.md) · [Reproduce the repaired layouts](./benchmarks/orram/receiver-diodes.md#using-a-prior-route-to-place-diodes)
+
+The compiler can also place macro pins using the placed cells, generate a diode map from detailed routing, and propose short metal jumps under the routing-layer ceiling. On a 128 × 32 1RW1R build, four proposed jumps brought the measured peak to **1.77475×**, with zero routing DRC markers. [Two-pass build example](./docs/Usage.md#pin-placement-and-detailed-route-antenna-feedback) · [Compiler measurements and verification](./benchmarks/1024x32/README.md#compiler-feedback-results)
 
 ### Use DFFRAM in siPath
 

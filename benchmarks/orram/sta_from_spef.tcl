@@ -21,7 +21,9 @@ if {[info exists ::env(SWEEP_SETUP_PERIOD)]} {
     source [file join [file dirname [info script]] setup_period.tcl]
 }
 if {[info exists ::env(ACTIVITY_VCD)]} {
-    read_vcd -scope dual_port_activity/dut $::env(ACTIVITY_VCD)
+    set scope dual_port_activity/dut
+    if {[info exists ::env(ACTIVITY_SCOPE)]} { set scope $::env(ACTIVITY_SCOPE) }
+    read_vcd -scope $scope $::env(ACTIVITY_VCD)
     report_activity_annotation
     if {[info exists ::env(TRISTATE_ACTIVITY)]} {
         puts "POWER_WITH_RESOLVED_ACTIVITY_ON_EVERY_DRIVER"

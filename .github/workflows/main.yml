@@ -216,7 +216,20 @@ jobs:
                   openroad -no_init -exit "$repo/verification/check_word_rows.tcl"
               done
             done
+            export RECEIVER_MAP="$repo/verification/tests/receiver_diodes_1rw.csv"
+            "$repo/dffram.py" -p sky130A -s sky130_fd_sc_hd --run-tag paired-receivers \
+              --word-rows paired --compact-read-drivers --receiver-diode-map "$RECEIVER_MAP" \
+              --skip OpenROAD.STAPrePNR --to OpenROAD.GeneratePDN 32x32
+            REUSED_DIODE="SLICE_16[0].RAM16.DIODE_A0[0].__cell__" \
+              INPUT_ODB="$PWD/products/RAM32/odb/RAM32.odb" \
+              openroad -no_init -exit "$repo/verification/check_receiver_diodes.tcl"
+            run=build/sky130A-sky130_fd_sc_hd-latch/RAM32/runs/paired-receivers
+            make -C "$repo/verification" gate-level WORDS=32 PDK_ROOT="$(jq -er .PDK_ROOT "$run/resolved.json")" \
+              GATE_NETLIST="$PWD/products/RAM32/nl/RAM32.nl.v"
           '
+      - name: Verify routed antenna feedback and receiver-directed gates
+        if: matrix.count == '32' && matrix.width == '32' && matrix.variant == 'DEFAULT'
+        run: nix develop --command bash verification/check_antenna_feedback.sh
       - name: Record checksums of the hardened views
         run: |
           cd "$PRODUCTS_PATH"
