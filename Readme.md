@@ -76,7 +76,7 @@ The siPath plugin can build a DFFRAM child or import an existing routed run. To 
 | SKY130A | `sky130_fd_sc_hd` | Released hard macros, current hardening CI and verified x32 layouts. The original latch implementation has silicon history. |
 | SKY130B | `sky130_fd_sc_hd` | Shares the SKY130A cell mapping. Earlier latch and flip-flop builds reached signoff. The current release and x32 measurements use SKY130A. |
 | GF180MCU-D | `gf180mcu_fd_sc_mcu7t5v0` | Experimental. The 128 × 32 and 256 × 32 macros have RTL and routed 1RW1R gate verification. |
-| IHP SG13G2 | `sg13g2_stdcell` | Experimental native 1RW and 1RW1R, with byte writes. RTL passed at 128 × 32 and 256 × 32 in latch and flip-flop configurations. [Routed results and build instructions](./benchmarks/ihp/README.md) |
+| IHP SG13G2 | `sg13g2_stdcell` | Experimental native 1RW and 1RW1R, with byte writes. RTL passed at 128 × 32 and 256 × 32 with latches and flip-flops. All four latch layouts passed detailed routing and routed-gate simulation. The 128 × 32 1RW layout has zero OpenROAD antenna violations. The standalone IHP deck flags metal fill and density. [Routed results and build instructions](./benchmarks/ihp/README.md) |
 
 The siPath DFFRAM plugin accepts SKY130A and SKY130B with the HD library. Build GF180 and IHP RAMs with the DFFRAM compiler directly. [Compiler platforms](./platforms/) · [Historical SKY130 qualification](https://github.com/AUCOHL/DFFRAM/blob/ba5268492ab1e6135329d571cf9724766233a230/Readme.md#platform-support-status) · [siPath plugin](https://github.com/shalan/sipath/tree/main/plugins/dffram)
 
