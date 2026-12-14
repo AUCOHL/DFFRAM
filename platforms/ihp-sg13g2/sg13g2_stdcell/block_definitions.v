@@ -50,8 +50,9 @@ module MUX2x1 #(parameter WIDTH=32) (
     genvar i;
     for (i=0; i<BYTES; i=i+1) begin : M
 `ifndef NO_DIODES
-        (* keep *) sg13g2_antennanp DIODE_A0MUX[8*i+7:8*i] (.A(A0[8*i+:8]));
-        (* keep *) sg13g2_antennanp DIODE_A1MUX[8*i+7:8*i] (.A(A1[8*i+:8]));
+        // Use the same within-byte bit index as the protected mux input.
+        (* keep *) sg13g2_antennanp DIODE_A0MUX[7:0] (.A(A0[8*i+:8]));
+        (* keep *) sg13g2_antennanp DIODE_A1MUX[7:0] (.A(A1[8*i+:8]));
 `endif
         sg13g2_mux2_1 MUX[7:0] (.A0(A0[8*i+:8]), .A1(A1[8*i+:8]), .S(sel[i]), .X(X[8*i+:8]));
     end
@@ -74,10 +75,11 @@ module MUX4x1 #(parameter WIDTH=32) (
     genvar i;
     for (i=0; i<BYTES; i=i+1) begin : M
 `ifndef NO_DIODES
-        (* keep *) sg13g2_antennanp DIODE_A0MUX[8*i+7:8*i] (.A(A0[8*i+:8]));
-        (* keep *) sg13g2_antennanp DIODE_A1MUX[8*i+7:8*i] (.A(A1[8*i+:8]));
-        (* keep *) sg13g2_antennanp DIODE_A2MUX[8*i+7:8*i] (.A(A2[8*i+:8]));
-        (* keep *) sg13g2_antennanp DIODE_A3MUX[8*i+7:8*i] (.A(A3[8*i+:8]));
+        // Use the same within-byte bit index as the protected mux input.
+        (* keep *) sg13g2_antennanp DIODE_A0MUX[7:0] (.A(A0[8*i+:8]));
+        (* keep *) sg13g2_antennanp DIODE_A1MUX[7:0] (.A(A1[8*i+:8]));
+        (* keep *) sg13g2_antennanp DIODE_A2MUX[7:0] (.A(A2[8*i+:8]));
+        (* keep *) sg13g2_antennanp DIODE_A3MUX[7:0] (.A(A3[8*i+:8]));
 `endif
         sg13g2_mux4_1 MUX[7:0] (.A0(A0[8*i+:8]), .A1(A1[8*i+:8]),
             .A2(A2[8*i+:8]), .A3(A3[8*i+:8]), .S0(sel0[i]), .S1(sel1[i]), .X(X[8*i+:8]));

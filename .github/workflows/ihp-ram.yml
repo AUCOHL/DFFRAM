@@ -51,5 +51,6 @@ jobs:
           docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work \
             "$LIBRELANE_IMAGE" python3 dffram.py --manual-pdk --pdk-root /work/pdks \
             -p ihp-sg13g2 -s sg13g2_stdcell --to Checker.TrDRC -c DRT_THREADS=4 128x32
+          jq -e '.route__drc_errors == 0 and .antenna__violating__pins == 0' products/RAM128/metrics.json
           make -C verification gate-level PDK=ihp-sg13g2 SCL=sg13g2_stdcell \
             PDK_ROOT="$PWD/pdks" WORDS=128 GATE_NETLIST="$PWD/products/RAM128/nl/RAM128.nl.v"

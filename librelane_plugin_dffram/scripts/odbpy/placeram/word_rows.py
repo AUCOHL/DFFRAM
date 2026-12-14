@@ -25,7 +25,11 @@ def byte_lane(instance, byte_count):
 
 def control_column(cell, byte_count):
     name = cell.getName().replace("\\", "")
-    bit = re.search(r"(?:FLOATBUF[01]|DIBUF|DIODE_DI|DIODE_A[0-3]MUX)\[(\d+)\]", name)
+    mux_diode = re.search(r"\bM\[(\d+)\]\.DIODE_A[0-3]MUX\[(\d+)\]", name)
+    if mux_diode:
+        # Different libraries number these pins within the byte or across the whole bus.
+        return "bit", 8 * int(mux_diode[1]) + int(mux_diode[2]) % 8
+    bit = re.search(r"(?:FLOATBUF[01]|DIBUF|DIODE_DI)\[(\d+)\]", name)
     if bit:
         return "bit", int(bit[1])
     byte = byte_lane(cell, byte_count)
