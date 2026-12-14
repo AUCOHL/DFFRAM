@@ -18,7 +18,7 @@ make -C verification gate-level PDK=ihp-sg13g2 SCL=sg13g2_stdcell PDK_ROOT="$PWD
   WORDS=128 GATE_NETLIST="$PWD/products/RAM128/nl/RAM128.nl.v"
 ```
 
-Use `-v 1RW1R` for the second port and `VARIANT=1RW1R` in verification. Use `--dff` to select flip-flops and `USE_LATCH=0` in RTL simulation. For dual-port gate simulation the top and netlist name are `RAM128_1RW1R`. The gate test also accepts the netlist written by the detailed-routing step.
+Use `-v 1RW1R` for the second port and `VARIANT=1RW1R` in verification. Use `--dff` to select flip-flops and `USE_LATCH=0` in RTL simulation. For dual-port gate simulation the top and netlist name are `RAM128_1RW1R`. The gate test also accepts the netlist written by the detailed-routing step. A full build writes GDS, LEF, a gate netlist, SDF, SPEF and Liberty timing views under `products/<top>/`. The Liberty subdirectories are `nom_fast_1p32V_m40C`, `nom_typ_1p20V_25C` and `nom_slow_1p08V_125C`.
 
 ## Verification status
 
@@ -28,17 +28,28 @@ On the first 128 × 32 1RW latch layout, one mux input reached 528.59 / 200 = 2.
 
 ## Post-layout results
 
-These latch macros use ordered boundary pins, four routing threads and one jumper repair pass. Slack is the worst over three extracted nominal-RC corners at a 16.5 ns clock period (fast, typical and slow silicon). The antenna ratio is the maximum reported rule value divided by its own limit, including receivers that pass.
+These latch macros use ordered boundary pins, four routing threads and one jumper repair pass. Slack is the worst over three extracted nominal-RC corners at a 16.5 ns clock period (fast, typical and slow silicon). The antenna ratio is the maximum reported rule value divided by its own limit, including receivers that pass. To inspect it, open `products/<top>/odb/<top>.odb` with OpenROAD’s `read_db`, then run `check_antennas -verbose -report_file antenna-full.rpt`.
 
-| Words × bits | Ports | Die area (µm²) | Setup (ns) | Hold (ns) | Detailed-route DRC | Antenna pins over nominal | Peak ratio | Routed gate test |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| 128 × 32 | 1RW | 389,858 | +2.433 | +1.755 | 0 | 0 | 0.890× | Pass |
-| 128 × 32 | 1RW1R | 770,532 | +2.302 | +1.543 | 0 | 5 | 1.526× | Pass |
-| 256 × 32 | 1RW | 789,504 | +2.022 | +1.586 | 0 | 11 | 2.382× | Pass |
-| 256 × 32 | 1RW1R | 1,577,890 | +1.735 | +1.246 | 0 | 22 | 4.238× | Pass |
+OpenSTA estimates power at typical silicon, 1.20 V and 25 °C using extracted parasitics and default switching activity. The power estimate includes internal, switching and leakage power.
 
-At 256 words, the worst receiver in both macros is the read-select register on address bit 7. The ordered 1RW route has one net above 2× and the 1RW1R route has seven. The 128-word layouts meet a 2× engineering threshold. The nominal antenna counts remain relevant to foundry signoff.
+| Words × bits | Ports | Die area (µm²) | Worst setup (ns) | Worst hold (ns) | Estimated TT power (mW) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 128 × 32 | 1RW | 389,858 | +2.457 | +1.757 | 3.941 |
+| 128 × 32 | 1RW1R | 770,532 | +2.286 | +1.542 | 5.733 |
+| 256 × 32 | 1RW | 789,504 | +2.023 | +1.600 | 7.881 |
+| 256 × 32 | 1RW1R | 1,570,720 | +1.923 | +1.113 | 11.417 |
 
-Both 128 × 32 GDS layouts passed Magic DRC, stream-out XOR and Netgen LVS against the extracted cells. On the single-port layout, the independent IHP KLayout deck, including antenna and density, reported **23 markers on 11 metal-fill and density rules** on the standalone GDS. Sixteen are 800 × 800 µm coverage-window markers (four each on Metal2–Metal5). Seven are global density markers on Metal1–Metal5 and TopMetal1–TopMetal2. The IHP metal-fill scripts operate inside the chip edge seal. Check density and fill again in the assembled parent. [IHP DRC deck](https://github.com/IHP-GmbH/IHP-Open-PDK/tree/c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c/ihp-sg13g2/libs.tech/klayout/tech/drc) · [Metal fill recipe](https://github.com/IHP-GmbH/IHP-Open-PDK/blob/c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c/ihp-sg13g2/libs.tech/klayout/tech/macros/sg13g2_filler_Metal.lym)
+| Words × bits | Ports | Detailed-route DRC | Antenna nets / pins over nominal | Nets above 2× | Peak ratio | Routed gate test |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| 128 × 32 | 1RW | 0 | 0 / 0 | 0 | 0.885× | Pass |
+| 128 × 32 | 1RW1R | 0 | 5 / 5 | 0 | 1.382× | Pass |
+| 256 × 32 | 1RW | 0 | 4 / 8 | 0 | 1.315× | Pass |
+| 256 × 32 | 1RW1R | 0 | 7 / 8 | 0 | 1.523× | Pass |
+
+At 256 words (1 KiB), the original peak was 2.382× for 1RW and 4.238× for 1RW1R. A diode beside each two-way output mux's select register brought those peaks to 1.315× and 2.474×. For the 1RW1R latch layout, four write enables and one read-address bit still exceeded 2×. The compiler now places eight new write-enable diodes and the existing address diodes beside their bank buffers, uses a larger second-port word-select buffer, and places each output-register diode on the side containing its D pin. The register is 12.96 µm wide and its D pin begins 0.255 µm from the left edge. The resulting 1 KiB two-port layout uses 7,170 µm² less area than the original. Its peak is 304.59 / 200 = **1.52295×** at an internal read-select receiver on Metal4.
+
+CI builds all four latch macros, simulates their routed netlists and independently reopens each routed database to check connectivity, routing DRC and the 2× antenna ceiling. The 128 × 32 1RW regression also requires zero nominal antenna violations. The RTL matrix exercises both storage types and both port configurations.
+
+All four initial bit-aligned GDS layouts passed Magic DRC, stream-out XOR and Netgen LVS. The independent IHP KLayout deck, including antenna and density, reported **23 markers on 11 metal-fill and density rules** on the 128 × 32 1RW standalone GDS both before and after the select-diode change. Sixteen are 800 × 800 µm coverage-window markers (four each on Metal2–Metal5). Seven are global density markers on Metal1–Metal5 and TopMetal1–TopMetal2. The IHP metal-fill scripts operate inside the chip edge seal. Check density and fill again in the assembled parent. [Initial GDS verification](https://github.com/AUCOHL/DFFRAM/pull/214) · [Updated layout verification](https://github.com/AUCOHL/DFFRAM/pull/217) · [IHP DRC deck](https://github.com/IHP-GmbH/IHP-Open-PDK/tree/c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c/ihp-sg13g2/libs.tech/klayout/tech/drc) · [Metal fill recipe](https://github.com/IHP-GmbH/IHP-Open-PDK/blob/c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c/ihp-sg13g2/libs.tech/klayout/tech/macros/sg13g2_filler_Metal.lym)
 
 The siPath DFFRAM plugin currently accepts SKY130 HD. SG13G2 integration uses the compiler directly. Released hard-macro bundles currently target SKY130A.

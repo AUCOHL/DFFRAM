@@ -45,6 +45,10 @@ module MUX2x1 #(parameter WIDTH=32) (
     wire reset_b;
     sg13g2_tiehi RESET_TIE (.L_HI(reset_b));
     wire [BYTES-1:0] sel;
+`ifndef NO_DIODES
+    // The bank address can cross the macro before reaching this select register.
+    (* keep *) sg13g2_antennanp SEL_DIODE[0:0] (.A(S));
+`endif
     sg13g2_dfrbpq_1 SELREG[0:0] (.CLK(CLK), .D(S), .RESET_B(reset_b), .Q(registered_s));
     sg13g2_buf_2 SEL0BUF[BYTES-1:0] (.A(registered_s), .X(sel));
     genvar i;
@@ -97,7 +101,12 @@ module OUTREG #(parameter WIDTH=32) (input CLK, input [WIDTH-1:0] Di, output [WI
         wire reset_b;
         sg13g2_tiehi RESET_TIE (.L_HI(reset_b));
 `ifndef NO_DIODES
+`ifdef DFFRAM_IHP_BANK_CONTROL_DIODES
+        // The data pin is at the left edge of the 12.96 um register.
+        (* keep *) sg13g2_antennanp DIODE_AT_D[7:0] (.A(Di[8*i+:8]));
+`else
         (* keep *) sg13g2_antennanp DIODE[7:0] (.A(Di[8*i+:8]));
+`endif
 `endif
         sg13g2_dfrbpq_1 Do_FF[7:0] (.D(Di[8*i+:8]), .CLK(byte_clk[i]), .RESET_B(reset_b), .Q(Do[8*i+:8]));
     end
@@ -153,7 +162,12 @@ module WORD_1RW1R #(parameter USE_LATCH=1, WSIZE=1) (
     wire clk_buf, sel0_buf, sel1_buf;
     sg13g2_buf_4 CLKBUF (.A(CLK), .X(clk_buf));
     sg13g2_buf_2 SEL0BUF (.A(SEL0), .X(sel0_buf));
+`ifdef DFFRAM_IHP_BANK_CONTROL_DIODES
+    // The wider input gate lowers the antenna ratio on the decoded read wordline.
+    sg13g2_buf_4 SEL1BUF (.A(SEL1), .X(sel1_buf));
+`else
     sg13g2_buf_2 SEL1BUF (.A(SEL1), .X(sel1_buf));
+`endif
     genvar i;
     for (i=0; i<WSIZE; i=i+1) begin : BYTE
         IHP_BYTE #(.USE_LATCH(USE_LATCH), .DUAL(1)) B (.CLK(clk_buf), .WE0(WE0[i]),
