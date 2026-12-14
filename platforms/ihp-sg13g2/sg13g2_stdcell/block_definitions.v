@@ -45,6 +45,10 @@ module MUX2x1 #(parameter WIDTH=32) (
     wire reset_b;
     sg13g2_tiehi RESET_TIE (.L_HI(reset_b));
     wire [BYTES-1:0] sel;
+`ifndef NO_DIODES
+    // The bank address can cross the macro before reaching this select register.
+    (* keep *) sg13g2_antennanp SEL_DIODE[0:0] (.A(S));
+`endif
     sg13g2_dfrbpq_1 SELREG[0:0] (.CLK(CLK), .D(S), .RESET_B(reset_b), .Q(registered_s));
     sg13g2_buf_2 SEL0BUF[BYTES-1:0] (.A(registered_s), .X(sel));
     genvar i;

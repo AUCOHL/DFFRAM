@@ -30,15 +30,17 @@ On the first 128 × 32 1RW latch layout, one mux input reached 528.59 / 200 = 2.
 
 These latch macros use ordered boundary pins, four routing threads and one jumper repair pass. Slack is the worst over three extracted nominal-RC corners at a 16.5 ns clock period (fast, typical and slow silicon). The antenna ratio is the maximum reported rule value divided by its own limit, including receivers that pass.
 
-| Words × bits | Ports | Die area (µm²) | Setup (ns) | Hold (ns) | Detailed-route DRC | Antenna pins over nominal | Peak ratio | Routed gate test |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| 128 × 32 | 1RW | 389,858 | +2.433 | +1.755 | 0 | 0 | 0.890× | Pass |
-| 128 × 32 | 1RW1R | 770,532 | +2.302 | +1.543 | 0 | 5 | 1.526× | Pass |
-| 256 × 32 | 1RW | 789,504 | +2.022 | +1.586 | 0 | 11 | 2.382× | Pass |
-| 256 × 32 | 1RW1R | 1,577,890 | +1.735 | +1.246 | 0 | 22 | 4.238× | Pass |
+| Words × bits | Ports | Die area (µm²) | Setup (ns) | Hold (ns) | Detailed-route DRC | Antenna nets / pins over nominal | Nets above 2× | Peak ratio | Routed gate test |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 128 × 32 | 1RW | 389,858 | +2.457 | +1.757 | 0 | 0 / 0 | 0 | 0.885× | Pass |
+| 128 × 32 | 1RW1R | 770,532 | +2.286 | +1.542 | 0 | 5 / 5 | 0 | 1.382× | Pass |
+| 256 × 32 | 1RW | 789,504 | +2.023 | +1.600 | 0 | 4 / 8 | 0 | 1.315× | Pass |
+| 256 × 32 | 1RW1R | 1,577,890 | +1.612 | +1.186 | 0 | 16 / 22 | 5 | 2.474× | Pass |
 
-At 256 words, the worst receiver in both macros is the read-select register on address bit 7. The ordered 1RW route has one net above 2× and the 1RW1R route has seven. The 128-word layouts meet a 2× engineering threshold. The nominal antenna counts remain relevant to foundry signoff.
+At 256 words (1 KiB), the address input to the output bank-select register was the worst antenna receiver in both macros. The compiler now instantiates an SG13G2 diode on the select input of each two-way output mux. PlaceRAM places it beside the select register. On the single-port macro this reduced the peak from 2.382× to 1.315×, and on the two-port macro from 4.238× to 2.474×. All four die areas stayed the same. The five remaining nets above 2× on the 256-word two-port macro are read address bit `A1[0]` and the four write enables `WE0[3:0]`. The worst is `WE0[3]` at the second bank's write-enable buffer on Metal5.
 
-Both 128 × 32 GDS layouts passed Magic DRC, stream-out XOR and Netgen LVS against the extracted cells. On the single-port layout, the independent IHP KLayout deck, including antenna and density, reported **23 markers on 11 metal-fill and density rules** on the standalone GDS. Sixteen are 800 × 800 µm coverage-window markers (four each on Metal2–Metal5). Seven are global density markers on Metal1–Metal5 and TopMetal1–TopMetal2. The IHP metal-fill scripts operate inside the chip edge seal. Check density and fill again in the assembled parent. [IHP DRC deck](https://github.com/IHP-GmbH/IHP-Open-PDK/tree/c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c/ihp-sg13g2/libs.tech/klayout/tech/drc) · [Metal fill recipe](https://github.com/IHP-GmbH/IHP-Open-PDK/blob/c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c/ihp-sg13g2/libs.tech/klayout/tech/macros/sg13g2_filler_Metal.lym)
+CI routes the 128- and 256-word single-port macros and runs their gate-level byte-write tests. For the 128-word macro it requires zero nominal antenna violations. For the 256-word macro it reopens the routed database, checks connectivity and routing DRC, and requires every antenna ratio to be at most 2× its PDK limit.
+
+On the earlier bit-aligned layout, both 128 × 32 GDS layouts passed Magic DRC, stream-out XOR and Netgen LVS against the extracted cells. The independent IHP KLayout deck, including antenna and density, reported **23 markers on 11 metal-fill and density rules** for the standalone 128 × 32 1RW GDS. Sixteen were 800 × 800 µm coverage-window markers (four each on Metal2–Metal5). Seven were global density markers on Metal1–Metal5 and TopMetal1–TopMetal2. The IHP metal-fill scripts operate inside the chip edge seal. Check density and fill again in the assembled parent. [IHP DRC deck](https://github.com/IHP-GmbH/IHP-Open-PDK/tree/c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c/ihp-sg13g2/libs.tech/klayout/tech/drc) · [Metal fill recipe](https://github.com/IHP-GmbH/IHP-Open-PDK/blob/c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c/ihp-sg13g2/libs.tech/klayout/tech/macros/sg13g2_filler_Metal.lym)
 
 The siPath DFFRAM plugin currently accepts SKY130 HD. SG13G2 integration uses the compiler directly. Released hard-macro bundles currently target SKY130A.

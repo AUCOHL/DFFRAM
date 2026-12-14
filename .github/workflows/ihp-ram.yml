@@ -4,6 +4,7 @@ on:
   push:
     paths: &paths
       - .github/workflows/ihp-ram.yml
+      - benchmarks/orram/check_dual_route.tcl
       - platforms/ihp-sg13g2/**
       - models/ram/model.v
       - dffram.py
@@ -16,7 +17,15 @@ on:
 
 jobs:
   verify:
+    name: Verify SG13G2 ${{ matrix.words }}x32
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        words: [128, 256]
+    env:
+      WORDS: ${{ matrix.words }}
+      LIBRELANE_IMAGE: ghcr.io/librelane/librelane@sha256:24640bd645ae992fa22d4a3e18fde10d728763c78fb140184f9975aa6c7d3e5e
     steps:
       - uses: actions/checkout@v5
       - name: Check out the SG13G2 PDK pinned by LibreLane 3.0.17
@@ -33,24 +42,35 @@ jobs:
             ihp-sg13g2/libs.tech/magic
             ihp-sg13g2/libs.tech/netgen
             ihp-sg13g2/libs.tech/openroad
-      - name: Test both ports and storage types at 128 and 256 words
+      - name: Test both ports and storage types
         run: |
           sudo apt-get install -y iverilog
-          for words in 128 256; do
-            for latch in 0 1; do
-              for variant in DEFAULT 1RW1R; do
-                make -C verification rtl-x32 PDK=ihp-sg13g2 SCL=sg13g2_stdcell \
-                  PDK_ROOT="$PWD/pdks" WORDS="$words" USE_LATCH="$latch" VARIANT="$variant"
-              done
+          for latch in 0 1; do
+            for variant in DEFAULT 1RW1R; do
+              make -C verification rtl-x32 PDK=ihp-sg13g2 SCL=sg13g2_stdcell \
+                PDK_ROOT="$PWD/pdks" WORDS="$WORDS" USE_LATCH="$latch" VARIANT="$variant"
             done
           done
-      - name: Route 128x32 and simulate the routed netlist
-        env:
-          LIBRELANE_IMAGE: ghcr.io/librelane/librelane@sha256:24640bd645ae992fa22d4a3e18fde10d728763c78fb140184f9975aa6c7d3e5e
+      - name: Route the single-port RAM and simulate its routed netlist
         run: |
           docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work \
             "$LIBRELANE_IMAGE" python3 dffram.py --manual-pdk --pdk-root /work/pdks \
-            -p ihp-sg13g2 -s sg13g2_stdcell --to Checker.TrDRC -c DRT_THREADS=4 128x32
-          jq -e '.route__drc_errors == 0 and .antenna__violating__pins == 0' products/RAM128/metrics.json
+            -p ihp-sg13g2 -s sg13g2_stdcell --to Checker.TrDRC -c DRT_THREADS=4 \
+            -c DRT_ANTENNA_REPAIR_ITERS=1 "${WORDS}x32"
+          top="RAM$WORDS"
+          jq -e '.route__drc_errors == 0' "products/$top/metrics.json"
+          if [ "$WORDS" = 128 ]; then
+            jq -e '.antenna__violating__pins == 0' "products/$top/metrics.json"
+          fi
           make -C verification gate-level PDK=ihp-sg13g2 SCL=sg13g2_stdcell \
-            PDK_ROOT="$PWD/pdks" WORDS=128 GATE_NETLIST="$PWD/products/RAM128/nl/RAM128.nl.v"
+            PDK_ROOT="$PWD/pdks" WORDS="$WORDS" GATE_NETLIST="$PWD/products/$top/nl/$top.nl.v"
+      - name: Check the 1 KiB macro's connectivity, routing and 2x antenna ceiling
+        if: matrix.words == 256
+        run: |
+          report="$RUNNER_TEMP/ihp256-antenna"
+          mkdir -p "$report"
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work:ro" \
+            -v "$report:/report" -w /report -e ROUTED_ODB=/work/products/RAM256/odb/RAM256.odb \
+            "$LIBRELANE_IMAGE" openroad -no_init -exit /work/benchmarks/orram/check_dual_route.tcl \
+            > "$report/independent.log"
+          python3 librelane_plugin_dffram/scripts/antenna_report.py "$report" --max-multiple 2
