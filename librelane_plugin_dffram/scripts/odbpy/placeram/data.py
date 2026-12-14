@@ -301,10 +301,11 @@ class LRPlaceable(Placeable):
         companion_diodes=None,
     ) -> int:
         def place_vertical(row, cell):
-            diodes = (
-                companion_diodes.get(cell.getName(), ()) if companion_diodes else ()
-            )
-            row.place_with_diodes(cell, diodes)
+            diodes = companion_diodes.get(cell.getName()) if companion_diodes else None
+            if diodes:
+                row.place_with_diodes(cell, diodes)
+            else:
+                row.place(cell)
 
         # Prologue. Split vertical elements into left and right columns
         chunks = []
