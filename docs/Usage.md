@@ -32,7 +32,7 @@ The compilation flow has four main arguments:
   * `--building-blocks`: The building blocks.
   * The Size (passed without a flag)
 
-The building block full set `pdk:scl:blocks` corresponds to `./platforms/<pdk>/<scl>/_building_blocks/<name>/model.v`. Building block sets are fundamentally similar with a number of exceptions, most importantly, the SCL used and supported sizes.
+The compiler combines the generic hierarchy in `models/<building-blocks>/model.v` with `platforms/<pdk>/<scl>/block_definitions.v`. The model's `config.yml` lists the supported sizes and port configurations. [Supported PDKs and verification status](../Readme.md#platform-support-status)
 
 For example:
 
@@ -40,6 +40,14 @@ For example:
 ./dffram.py -p sky130A -s sky130_fd_sc_hd -b ram 8x32
 ```
 
+## Porting to another standard-cell library
+
+1. Start with a PDK that LibreLane can harden. Confirm the PDK supplies technology and cell LEFs, Liberty timing, Verilog simulation models and GDS. Use the existing SKY130 HD and GF180MCU-D directories as worked examples. [Platform files](../platforms/)
+2. Add `platforms/<pdk>/<scl>/block_definitions.v`. Map the modules instantiated by the shared RAM or register-file model to the library’s gates. Preserve the hierarchy and instance names that PlaceRAM matches, and check the polarity of selects, clock gates and tristate enables against the PDK models. [RAM hierarchy](../models/ram/model.v) · [PlaceRAM name patterns](../librelane_plugin_dffram/scripts/odbpy/placeram/rx.yml)
+3. Add the library's `tech.yml` with the site dimensions, tap spacing, fill, decap and tap master patterns, routing layers and timing settings. The library must supply the fill widths used to close gaps between cells. [SKY130 HD configuration](../platforms/sky130A/sky130_fd_sc_hd/tech.yml) · [GF180 7-track configuration](../platforms/gf180mcuD/gf180mcu_fd_sc_mcu7t5v0/tech.yml)
+4. Simulate the structural RAM against the PDK cells with `make -C verification rtl-x32 PDK=<pdk> SCL=<scl> PDK_ROOT=<absolute-path> WORDS=128`. Repeat with `VARIANT=1RW1R` and both values of `USE_LATCH`. Build the same shapes with `./dffram.py --manual-pdk --pdk-root <absolute-path> -p <pdk> -s <scl> 128x32` and add `-v 1RW1R` for the dual port. Inspect the flattened cell names and check that every instance was placed. Run the directed test against the final gate netlist, then check DRC, LVS, antenna and extracted timing. [GF180 port and validation commands](../benchmarks/gf180/README.md)
+
+The RAM hierarchy uses byte-wide storage and byte write enables. A library port that decomposes a logical gate into several physical cells must account for every leaf in placement. The output-mux placer groups leaf cells by byte and bit.
 
 ## Options
 For a 1RW or 1RW1R RAM, `--word-rows byte` puts one logical word on each
@@ -92,6 +100,10 @@ embedded child, use `sipath-dffram build` with `--variant 1RW1R
 Use `-c KEY=VALUE` to override a LibreLane flow setting. For example,
 `-c DRT_THREADS=4` runs detailed routing with four threads. You can repeat
 `-c` to set additional variables.
+
+The two published SKY130 HD 1RW1R layouts place the read outputs on the north edge, in increasing physical x order from `Do0[0]` through `Do0[31]`, then `Do1[0]` through `Do1[31]`. For a parent that needs a different order, copy the [RAM pin-order file](../models/ram/pin_order.cfg), list the desired pins or bus expressions under each edge, and build with `-c FP_PIN_ORDER_CFG=/absolute/path/to/pin_order.cfg`. An explicit sequence such as `Do0\[0\]`, `Do1\[0\]`, `Do0\[1\]`, `Do1\[1\]` on successive lines interleaves the two ports.
+
+`--min-height <µm>` increases the die height and centers the existing core in the additional vertical halo. For a small macro in a parent power grid, check the macro's exported supply pin shapes against the parent strap pitch and offset. Increasing the halo alone does not extend the internal power grid.
 
 For a full list of options, please invoke:
 ```sh

@@ -58,6 +58,18 @@ byte-writes:
 	    done; \
 	done
 
+.PHONY: read-interface
+read-interface:
+	@set -eu; image=$$(mktemp); trap 'rm -f "$$image"' EXIT; \
+	for words in 8 32; do for storage in 0 1; do for port in single dual; do \
+	    top=RAM$$words; dual=""; \
+	    if [ "$$port" = dual ]; then top=$${top}_1RW1R; dual=-DDFFRAM_TEST_DUAL; fi; \
+	    iverilog -g2012 $(IVL_FLAGS) -DDFFRAM_TEST_RAM=$$top $$dual \
+	        -s read_interface -Pread_interface.WORDS=$$words -Pread_interface.USE_LATCH=$$storage \
+	        -o "$$image" tests/read_interface.v $(DEFINITIONS_FILE) ../models/ram/model.v; \
+	    vvp "$$image"; \
+	done; done; done
+
 .PHONY: rtl-x32 gate-level
 rtl-x32: DUT_FLAGS = $(X32_RTL_FLAGS)
 rtl-x32: DUT_SOURCES = "$(DEFINITIONS_FILE)" ../models/ram/model.v
