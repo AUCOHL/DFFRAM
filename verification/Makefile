@@ -88,16 +88,24 @@ rtl-x32 gate-level:
 	if [ "$@" = gate-level ] && [ ! -f "$(GATE_NETLIST)" ]; then \
 	    echo "Set GATE_NETLIST to the $(X32_TOP) gate-level Verilog netlist." >&2; exit 2; \
 	fi; \
-	image=$$(mktemp "$${TMPDIR:-/tmp}/dffram-x32.XXXXXX"); \
-	trap 'rm -f "$$image"' EXIT; \
+	work=$$(mktemp -d "$${TMPDIR:-/tmp}/dffram-x32.XXXXXX"); \
+	trap 'rm -rf -- "$$work"' EXIT; \
+	image="$$work/test.vvp"; model_dir="$(CELL_MODELS)"; \
+	set -- "$$model_dir/primitives.v"; \
+	if [ "$(PDK)" = ihp-sg13g2 ]; then \
+	    python3 ihp_functional.py "$$model_dir/$(SCL).v" "$$work/$(SCL).v"; \
+	    set --; \
+	    if [ -f "$$model_dir/sg13g2_udp.v" ]; then set -- "$$model_dir/sg13g2_udp.v"; fi; \
+	    model_dir="$$work"; \
+	fi; \
 	for bench in $(X32_BENCHES); do \
 	    mask_param=""; \
 	    if [ "$$bench" = byte_writes ]; then mask_param="-Pbyte_writes.MASK_PASSES=$(MASK_PASSES)"; fi; \
 	    iverilog -g2005 -DFUNCTIONAL $(DUT_FLAGS) '-DDFFRAM_CELL_MODEL="$(SCL).v"' \
-	        -I "$(CELL_MODELS)" -s "$$bench" \
+	        -I "$$model_dir" -s "$$bench" \
 	        -DDFFRAM_TEST_RAM=$(X32_TOP) "-P$$bench.WORDS=$(WORDS)" \
 	        "-P$$bench.USE_LATCH=$(USE_LATCH)" $$mask_param -o "$$image" \
-	        "$(CELL_MODELS)/primitives.v" "tests/$$bench.v" $(DUT_SOURCES); \
+	        "$$@" "tests/$$bench.v" $(DUT_SOURCES); \
 	    vvp "$$image"; \
 	done
 

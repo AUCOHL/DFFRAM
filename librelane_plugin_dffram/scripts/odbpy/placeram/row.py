@@ -17,7 +17,7 @@ class Row(object):
 
     # Assumption: A fill of size 1 is always available.
     # If not, there WILL be an out of bounds error.
-    # The fill of size 1 is also the tap cell.
+    # Libraries without separate well taps use the fillers alone.
     create_fill: Callable[[str, int], dbInst] = None
     supported_fill_sizes: List[int] = None
 
@@ -40,14 +40,16 @@ class Row(object):
         self.cell_counter: int = 0
         self.tap_counter: int = 0
         self.fill_counter: int = 0
-        self.since_last_tap: float = 0 if self.ordinal % 2 == 0 else Row.tap_distance
+        self.since_last_tap: float = (
+            0 if self.ordinal % 2 == 0 or Row.tap_width is None else Row.tap_distance
+        )
 
     @property
     def width(self):
         return self.x - self.xmin
 
     def tap(self, width: float = 0):
-        if self.since_last_tap + width > Row.tap_distance:
+        if Row.tap_width is not None and self.since_last_tap + width > Row.tap_distance:
             self.place(
                 Row.create_fill(
                     "tap_%i_%i" % (self.ordinal, self.tap_counter), self.tap_width
@@ -70,7 +72,7 @@ class Row(object):
         instance.setLocation(self.x, self.y)
         instance.setPlacementStatus("PLACED" if not fixed else "LOCKED")
 
-        if re.match(Row.tap_rx, instance.getMaster().getName()):
+        if Row.tap_rx and re.match(Row.tap_rx, instance.getMaster().getName()):
             self.since_last_tap = 0
         else:
             self.since_last_tap += width
@@ -140,7 +142,7 @@ class Row(object):
             tracker = 0
 
             since_last_tap = 0
-            if current > Row.tap_width:
+            if Row.tap_width is not None and current > Row.tap_width:
                 # Always start with a tap.
                 fills.append(Row.tap_width)
                 current -= Row.tap_width
@@ -149,7 +151,10 @@ class Row(object):
                 current_fill = fill_sizes[tracker]
                 current_width = current_fill * Row.sw
                 while current >= current_fill:
-                    if since_last_tap + current_width > Row.tap_distance:
+                    if (
+                        Row.tap_width is not None
+                        and since_last_tap + current_width > Row.tap_distance
+                    ):
                         fills.append(Row.tap_width)
                         since_last_tap = 0
                         current -= Row.tap_width

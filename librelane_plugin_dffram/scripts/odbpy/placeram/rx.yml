@@ -1,5 +1,6 @@
 # Common
 Mux:
+  reset_tie: \bRESET_TIE\b
   selregs: \bSELREG\\\[(\d+)\\\]
   selbufs: \bSEL(\d+)BUF\\\[(\d+)\\\]
   sel_diodes: \bSEL_DIODE\\\[(\d+)\\\]
@@ -23,6 +24,7 @@ Bit:
   obufs: \bOBUF(\d+)\b
   invs: \bSEL(\d+)_BINV\b
 Byte:
+  reset_tie: \bRESET_TIE\b
   bits: \BIT\\\[(\d+)\\\]
   clockgate: \bCG\b
   cgand: \bCGAND\b
@@ -44,6 +46,7 @@ Outreg:
   root_clkbuf: \bRoot_CLKBUF\b
   clkbufs: \bDo_CLKBUF\\\[(\d+)\\\]
   ffs: \bOUTREG_BYTE\\\[(\d+)\\\]\.Do_FF\\\[(\d+)\\\]
+  reset_ties: \bOUTREG_BYTE\\\[(\d+)\\\]\.RESET_TIE\b
   diodes: \bOUTREG_BYTE\\\[(\d+)\\\]\.DIODE\\\[(\d+)\\\]
 Slice_16:
   slices: \SLICE\\\[(\d+)\\\]

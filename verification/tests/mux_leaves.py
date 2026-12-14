@@ -10,6 +10,7 @@ sys.path.insert(
     str(Path(__file__).resolve().parents[2] / "librelane_plugin_dffram/scripts/odbpy"),
 )
 from placeram.common_data import Mux, Row  # noqa: E402
+from placeram.word_rows import control_column  # noqa: E402
 
 
 def check_mux(with_diodes):
@@ -30,3 +31,10 @@ def check_mux(with_diodes):
 
 check_mux(with_diodes=False)
 check_mux(with_diodes=True)
+
+
+# The IHP port numbers receiver diodes within the byte; SKY130 uses full-bus indices.
+for diode_index in (1, 9):
+    diode = Mock()
+    diode.getName.return_value = rf"Do0MUX.M\[1\].DIODE_A0MUX\[{diode_index}\]"
+    assert control_column(diode, byte_count=4) == ("bit", 9)

@@ -2,7 +2,7 @@
 
 DFFRAM builds RAMs with byte-write enables and register files from standard-cell latches or flip-flops. Its placer arranges the storage and control cells, and OpenROAD routes the macro. You can compile a size from source or use a pregenerated hard macro in a parent design. [Compiler setup](./docs/Usage.md) · [Latest SKY130 macro release](https://github.com/AUCOHL/DFFRAM/releases/latest) · [Use with siPath](https://github.com/shalan/sipath/blob/main/plugins/dffram/README.md)
 
-The compiler targets SKY130A and SKY130B with the high-density library, and has an experimental 7-track GF180MCU-D port. IHP SG13G2 is currently unsupported. [Platform support and verification](#platform-support-status)
+The compiler targets SKY130A and SKY130B with the high-density library, and has experimental native RAM ports for GF180MCU-D and IHP SG13G2. [Platform support and verification](#platform-support-status)
 
 ## Post-layout results
 
@@ -76,9 +76,9 @@ The siPath plugin can build a DFFRAM child or import an existing routed run. To 
 | SKY130A | `sky130_fd_sc_hd` | Released hard macros, current hardening CI and verified x32 layouts. The original latch implementation has silicon history. |
 | SKY130B | `sky130_fd_sc_hd` | Shares the SKY130A cell mapping. Earlier latch and flip-flop builds reached signoff. The current release and x32 measurements use SKY130A. |
 | GF180MCU-D | `gf180mcu_fd_sc_mcu7t5v0` | Experimental. The 128 × 32 and 256 × 32 macros have RTL and routed 1RW1R gate verification. |
-| IHP SG13G2 | — | Unsupported. DFFRAM has no SG13G2 cell mapping, hardening configuration or verified macro. |
+| IHP SG13G2 | `sg13g2_stdcell` | Experimental native 1RW and 1RW1R, with byte writes. RTL passed at 128 × 32 and 256 × 32 with latches and flip-flops. All four latch layouts passed detailed routing and routed-gate simulation. The 128 × 32 1RW layout has zero OpenROAD antenna violations. The standalone IHP deck flags metal fill and density. [Routed results and build instructions](./benchmarks/ihp/README.md) |
 
-The siPath DFFRAM plugin accepts SKY130A and SKY130B with the HD library. The GF180 builds below use the DFFRAM compiler directly. [Compiler platforms](./platforms/) · [Historical SKY130 qualification](https://github.com/AUCOHL/DFFRAM/blob/ba5268492ab1e6135329d571cf9724766233a230/Readme.md#platform-support-status) · [siPath plugin](https://github.com/shalan/sipath/tree/main/plugins/dffram)
+The siPath DFFRAM plugin accepts SKY130A and SKY130B with the HD library. Build GF180 and IHP RAMs with the DFFRAM compiler directly. [Compiler platforms](./platforms/) · [Historical SKY130 qualification](https://github.com/AUCOHL/DFFRAM/blob/ba5268492ab1e6135329d571cf9724766233a230/Readme.md#platform-support-status) · [siPath plugin](https://github.com/shalan/sipath/tree/main/plugins/dffram)
 
 **GF180MCU-D** has a 7-track DFFRAM implementation. Both 128 × 32 and 256 × 32 passed directed RTL with latches and flip-flops in both port configurations. Both 1RW1R latch macros passed routed gate simulation, detailed-routing DRC, Magic GDS DRC and cell-level LVS. They remain experimental. Peak antenna ratios are **3.42915× and 5.72445×**. Both miss extracted TT setup at 16.5 ns and have incomplete SDF pulse-width and minimum-period annotations. For a single port, the tested x32 wrapper instantiates four foundry SRAMs at either depth. OpenRAM lists experimental GF180 ROM support only. [GF180 layout, timing, power and verification](./benchmarks/gf180/README.md) · [GF180 single-port wrapper](./benchmarks/gf180/foundry_x32.v)
 

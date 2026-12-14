@@ -1,0 +1,56 @@
+name: IHP native RAM
+on:
+  workflow_dispatch:
+  push:
+    paths: &paths
+      - .github/workflows/ihp-ram.yml
+      - platforms/ihp-sg13g2/**
+      - models/ram/model.v
+      - dffram.py
+      - librelane_plugin_dffram/**
+      - verification/Makefile
+      - verification/ihp_functional.py
+      - verification/tests/*.v
+  pull_request:
+    paths: *paths
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check out the SG13G2 PDK pinned by LibreLane 3.0.17
+        uses: actions/checkout@v5
+        with:
+          repository: IHP-GmbH/IHP-Open-PDK
+          ref: c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c
+          path: pdks
+          sparse-checkout: |
+            ihp-sg13g2/libs.ref/sg13g2_stdcell
+            ihp-sg13g2/libs.ref/sg13g2_io
+            ihp-sg13g2/libs.tech/klayout
+            ihp-sg13g2/libs.tech/librelane
+            ihp-sg13g2/libs.tech/magic
+            ihp-sg13g2/libs.tech/netgen
+            ihp-sg13g2/libs.tech/openroad
+      - name: Test both ports and storage types at 128 and 256 words
+        run: |
+          sudo apt-get install -y iverilog
+          for words in 128 256; do
+            for latch in 0 1; do
+              for variant in DEFAULT 1RW1R; do
+                make -C verification rtl-x32 PDK=ihp-sg13g2 SCL=sg13g2_stdcell \
+                  PDK_ROOT="$PWD/pdks" WORDS="$words" USE_LATCH="$latch" VARIANT="$variant"
+              done
+            done
+          done
+      - name: Route 128x32 and simulate the routed netlist
+        env:
+          LIBRELANE_IMAGE: ghcr.io/librelane/librelane@sha256:24640bd645ae992fa22d4a3e18fde10d728763c78fb140184f9975aa6c7d3e5e
+        run: |
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work \
+            "$LIBRELANE_IMAGE" python3 dffram.py --manual-pdk --pdk-root /work/pdks \
+            -p ihp-sg13g2 -s sg13g2_stdcell --to Checker.TrDRC -c DRT_THREADS=4 128x32
+          jq -e '.route__drc_errors == 0 and .antenna__violating__pins == 0' products/RAM128/metrics.json
+          make -C verification gate-level PDK=ihp-sg13g2 SCL=sg13g2_stdcell \
+            PDK_ROOT="$PWD/pdks" WORDS=128 GATE_NETLIST="$PWD/products/RAM128/nl/RAM128.nl.v"

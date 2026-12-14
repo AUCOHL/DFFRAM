@@ -106,7 +106,8 @@ from librelane_plugin_dffram.compiler import BuildError, build_ram
 )
 @cloup_flow_opts(accept_config_files=False)
 @cloup.argument("size", default="32x32", nargs=1)
-def main(design_dir=None, **options):
+def main(design_dir=None, pad=None, **options):
+    # LibreLane 3 also resolves a pad library. DFFRAM builds core macros.
     try:
         return build_ram(output_dir=design_dir or ".", **options)
     except BuildError as error:

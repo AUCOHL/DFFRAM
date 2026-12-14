@@ -56,6 +56,7 @@ class Byte(Placeable):
             instances,
             [
                 S(variable="bits", groups=["bit"], custom_behavior=process_bit),
+                S(variable="reset_tie"),
                 S(variable="clockgate"),
                 S(variable="cgand"),
                 S(variable="clkinv"),
@@ -80,6 +81,7 @@ class Byte(Placeable):
     def place_controls(self, row: Row):
         for cell in [
             self.clockgate,
+            self.reset_tie,
             self.cgand,
             self.clkdiode,
             *self.selinvs,
@@ -249,6 +251,7 @@ class Outreg(Placeable):
         self.sieve(
             instances,
             [
+                S(variable="reset_ties", groups=["byte"]),
                 S(variable="root_clkbuf"),
                 S(variable="clkbufs", groups=["byte"]),
                 S(variable="ffs", groups=["byte", "bit"]),
@@ -262,7 +265,11 @@ class Outreg(Placeable):
         r = row_list[start_row]
 
         r.place(self.root_clkbuf)
-        for clkbuf, ffs, diodes in zip(self.clkbufs, self.ffs, self.diodes):
+        for byte, (clkbuf, ffs, diodes) in enumerate(
+            zip(self.clkbufs, self.ffs, self.diodes)
+        ):
+            if self.reset_ties:
+                r.place(self.reset_ties[byte])
             r.place(clkbuf)
             for ff, diode in zip(ffs, diodes):
                 r.place(ff)

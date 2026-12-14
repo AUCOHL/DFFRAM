@@ -63,39 +63,42 @@ class Placer:
 
         # Technology Setup
         self.libs = self.db.getLibs()
-        self.sites = []
         self.cells = []
         for lib in self.libs:
-            self.sites += lib.getSites()
             self.cells += lib.getMasters()
 
         ## Extract the fill cells for later use
         ### We use decap cells to substitute fills wherever possible.
-        raw_fill_cells = list(
-            filter(lambda x: re.match(fill_cell_data["fill"], x.getName()), self.cells)
-        )
-        raw_decap_cells = list(
-            filter(lambda x: re.match(fill_cell_data["decap"], x.getName()), self.cells)
-        )
-        raw_tap_cells = list(
-            filter(lambda x: re.match(fill_cell_data["tap"], x.getName()), self.cells)
-        )
-        self.fill_cells_by_sites = {}
+        self.block = self.db.getChip().getBlock()
+        rows = self.block.getRows()
+        regular_site = rows[0].getSite()
+        site_width = regular_site.getWidth()
+        tap_pattern = fill_cell_data.get("tap")
         tap_width = None
-        for cell in raw_fill_cells:
-            match_info = re.match(fill_cell_data["fill"], cell.getName())
-            site_count = int(match_info[1])
-            self.fill_cells_by_sites[site_count] = cell
-        for cell in raw_decap_cells:
-            match_info = re.match(fill_cell_data["decap"], cell.getName())
-            site_count = int(match_info[1])
-            self.fill_cells_by_sites[site_count] = cell
-        for cell in raw_tap_cells:
-            match_info = re.match(fill_cell_data["tap"], cell.getName())
-            site_count = cell.getWidth() / self.sites[0].getWidth()
-            self.fill_cells_by_sites[site_count] = cell
-            tap_width = site_count
+        self.fill_cells_by_sites = {}
+        for kind in ("fill", "decap", "tap"):
+            pattern = fill_cell_data.get(kind)
+            if pattern is None:
+                continue
+            for cell in self.cells:
+                if not re.match(pattern, cell.getName()):
+                    continue
+                # Some library suffixes are drive/nominal sizes. Use the LEF geometry.
+                sites, remainder = divmod(cell.getWidth(), site_width)
+                if remainder or not sites:
+                    raise ValueError(
+                        f"{cell.getName()} does not occupy whole placement sites"
+                    )
+                self.fill_cells_by_sites[sites] = cell
+                if kind == "tap":
+                    tap_width = sites
 
+        if tap_pattern and (tap_width is None or not tap_distance):
+            raise ValueError("The configured well-tap cell and spacing are required")
+        if 1 not in self.fill_cells_by_sites:
+            raise ValueError(
+                "A single-site filler is required to close placement row gaps"
+            )
         self.preferred_fillers = set(preferred_fillers)
         by_name = {master.getName(): master for master in self.cells}
         selected_widths = set()
@@ -109,14 +112,13 @@ class Placer:
             ):
                 raise ValueError(f"Filler {name} has signal pins")
             site = master.getSite()
-            row_site = self.db.getChip().getBlock().getRows()[0].getSite()
             if (
                 site is None
-                or site.getName() != row_site.getName()
-                or master.getHeight() != row_site.getHeight()
+                or site.getName() != regular_site.getName()
+                or master.getHeight() != regular_site.getHeight()
             ):
                 raise ValueError(f"Filler {name} does not fit the placement row")
-            sites, remainder = divmod(master.getWidth(), row_site.getWidth())
+            sites, remainder = divmod(master.getWidth(), regular_site.getWidth())
             if not sites or remainder or sites == tap_width or sites in selected_widths:
                 raise ValueError(
                     f"Invalid, duplicate or reserved tap width for filler {name}"
@@ -124,15 +126,7 @@ class Placer:
             self.fill_cells_by_sites[sites] = master
             selected_widths.add(sites)
 
-        fill_cell_sizes = list(self.fill_cells_by_sites.keys())
-
-        if tap_width is None:
-            eprint("No tap cells found!")
-            print(fill_cell_sizes)
-            exit(-1)
-
-        # Layout Setup
-        self.block = self.db.getChip().getBlock()
+        fill_cell_sizes = list(self.fill_cells_by_sites)
         self.instances = self.block.getInsts()
         eprint("Found %i instances…" % len(self.instances))
 
@@ -141,27 +135,34 @@ class Placer:
             return odb.dbInst_create(self.block, fill_cell, name)
 
         self.micron_in_dbus: int = self.block.getDefUnits()
-        tap_distance = self.micron_in_dbus * tap_distance
+        tap_distance = (
+            self.micron_in_dbus * tap_distance if tap_pattern else float("inf")
+        )
 
         self.rows = Row.from_odb(
-            self.block.getRows(),
-            self.sites[0],
+            rows,
+            regular_site,
             tap_distance,
             create_fill,
             fill_cell_sizes,
-            fill_cell_data["tap"],
+            tap_pattern,
             tap_width,
         )
 
+        # OpenROAD may insert a top-level high tie for constants in the flattened netlist.
+        self.high_tie = self.block.findInst("TIE_ONE_one_")
+        logic_instances = [
+            inst for inst in self.instances if inst.getName() != "TIE_ONE_one_"
+        ]
         if register_file:
-            self.hierarchy = DFFRF(self.instances)
+            self.hierarchy = DFFRF(logic_instances)
         elif word_rows:
             self.hierarchy = WordRows(
-                self.instances, word_count, word_rows, receiver_diode_map
+                logic_instances, word_count, word_rows, receiver_diode_map
             )
         else:
             self.hierarchy = data.create_hierarchy(
-                self.instances, word_count, pack_control_columns, balance_mux_rows
+                logic_instances, word_count, pack_control_columns, balance_mux_rows
             )
 
         self.fill_cell_data = fill_cell_data
@@ -172,6 +173,8 @@ class Placer:
     def place(self):
         eprint("Starting placement…")
         print(f"Placing across {len(self.rows)} rows…")
+        if self.high_tie is not None:
+            self.rows[0].place(self.high_tie)
         last_row = self.hierarchy.place(self.rows)
         unplaced = [inst.getName() for inst in self.instances if not inst.isPlaced()]
         if unplaced:
@@ -332,7 +335,7 @@ def cli(
 
     platform_tech_config = yaml.safe_load(open(platform_tech_file))
 
-    tap_distance = platform_tech_config["tap_distance"]
+    tap_distance = platform_tech_config.get("tap_distance")
 
     for input in [odb_in]:
         check_readable(input)

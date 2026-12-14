@@ -61,7 +61,20 @@ def build_ram(
     if variant == "DEFAULT":
         variant = None
 
-    scl = scl or "sky130_fd_sc_hd"
+    if pdk == "ihp-sg13g2":
+        from librelane import __version__
+
+        if int(__version__.split(".")[0]) < 3:
+            raise BuildError(
+                "Use LibreLane 3.0.17 with its pinned IHP SG13G2 PDK.", os.EX_CONFIG
+            )
+        if building_blocks != "ram":
+            raise BuildError(
+                "The IHP SG13G2 port currently maps the RAM building blocks."
+            )
+        scl = scl or "sg13g2_stdcell"
+    else:
+        scl = scl or "sky130_fd_sc_hd"
     platform = f"{pdk}:{scl}"
 
     bb_dir = os.path.join(root, "models", building_blocks)
@@ -236,6 +249,8 @@ def build_ram(
             "SYNTH_ELABORATE_FLATTEN": True,
             "SYNTH_PARAMETERS": [f"WSIZE={logical_width}", f"USE_LATCH={int(latch)}"],
             "GRT_REPAIR_ANTENNAS": False,
+            # Post-route jumpers preserve the fully occupied SG13G2 placement rows.
+            **({"DRT_ANTENNA_REPAIR_JUMPER_ONLY": True} if pdk == "ihp-sg13g2" else {}),
             "MINIMUM_HEIGHT": min_height,
             "MINIMUM_CORE_HEIGHT": min_core_height,
             "VERTICAL_HALO": vertical_halo,
