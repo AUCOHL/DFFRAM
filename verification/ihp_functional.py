@@ -10,9 +10,12 @@ def zero_delay_model(verilog):
     # Icarus leaves the optional delayed signals of $setuphold and $recrem undriven.
     # In zero-delay simulation each such output follows its corresponding input.
     timing_check = re.compile(
-        r"\$(?:setuphold|recrem)\s*\(\s*(?:posedge|negedge)\s+(\w+),"
-        r"\s*(?:posedge|negedge)\s+(\w+),\s*0,\s*0,\s*notifier\s*,\s*,\s*,"
-        r"\s*(delayed_\w+)\s*,\s*(delayed_\w+)\s*\);"
+        r"""
+        \$(?:setuphold|recrem)\s*\(\s*(?:posedge|negedge)\s+(\w+),
+        \s*(?:posedge|negedge)\s+(\w+),\s*0,\s*0,\s*notifier\s*,\s*,\s*,
+        \s*(delayed_\w+)\s*,\s*(delayed_\w+)\s*\);
+        """,
+        re.VERBOSE,
     )
 
     def connect_inputs(match):
