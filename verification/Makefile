@@ -18,6 +18,9 @@ X32_BENCHES = dual_port_reads
 ifeq ($(BANKED_DUAL_READ),1)
 X32_RTL_FLAGS = -DDFFRAM_COMPACT_READ -DDFFRAM_BANKED_DUAL_READ
 endif
+ifeq ($(PDK)/$(SCL)/$(WORDS)/$(USE_LATCH),ihp-sg13g2/sg13g2_stdcell/256/1)
+X32_RTL_FLAGS += -DDFFRAM_IHP_BANK_CONTROL_DIODES
+endif
 else ifeq ($(VARIANT),DEFAULT)
 X32_TOP = RAM$(WORDS)
 X32_BENCHES = read_bank_select byte_writes

@@ -260,6 +260,14 @@ def build_ram(
 
     rt_max_layer = tech_info["metal_layers"]["rt-max-layer"]
     synth_defines = []
+    if (
+        platform == "ihp-sg13g2:sg13g2_stdcell"
+        and default_layout
+        and latch
+        and (words, word_width) == (256, 32)
+        and variant == "1RW1R"
+    ):
+        synth_defines.append("DFFRAM_IHP_BANK_CONTROL_DIODES")
     if ram32x64_slew_repair:
         synth_defines.append("DFFRAM_RAM32X64_LOCAL_READ")
     if ram512_timing_repair and latch:

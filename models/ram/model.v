@@ -512,6 +512,11 @@ module RAM128_1RW1R #( parameter    USE_LATCH=1,
 `endif
     CLKBUF_16   CLKBUF         (.X(CLK_buf), .A(CLK));
 
+`ifdef DFFRAM_IHP_BANK_CONTROL_DIODES
+`ifndef NO_DIODES
+    (* keep = "true" *) DIODE DIODE_WE[WSIZE-1:0] (.DIODE(WE0));
+`endif
+`endif
     CLKBUF_2   WEBUF[WSIZE-1:0]     (.X(WE0_buf),  .A(WE0));
     
 `ifndef NO_DIODES

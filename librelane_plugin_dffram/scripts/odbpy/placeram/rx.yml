@@ -47,6 +47,7 @@ Outreg:
   clkbufs: \bDo_CLKBUF\\\[(\d+)\\\]
   ffs: \bOUTREG_BYTE\\\[(\d+)\\\]\.Do_FF\\\[(\d+)\\\]
   reset_ties: \bOUTREG_BYTE\\\[(\d+)\\\]\.RESET_TIE\b
+  input_side_diodes: \bOUTREG_BYTE\\\[(\d+)\\\]\.DIODE_AT_D\\\[(\d+)\\\]
   diodes: \bOUTREG_BYTE\\\[(\d+)\\\]\.DIODE\\\[(\d+)\\\]
 Slice_16:
   slices: \SLICE\\\[(\d+)\\\]
@@ -87,6 +88,7 @@ HigherLevelPlaceable:
   domuxes: \bDo(\d+)MUX\b
   webufs: \bWEBUF\\\[(\d+)\\\]
   abufs: \bA(\d+)BUF\\\[(\d+)\\\]
+  we_diodes: \bDIODE_WE\\\[(\d+)\\\]
   di_diodes: \bDIODE_DI\\\[(\d+)\\\]
   a_diodes: \bDIODE_A(\d+)\\\[(\d+)\\\]
   tiezero: \bTIE_ZERO_zero_\b

@@ -256,6 +256,7 @@ class Outreg(Placeable):
                 S(variable="clkbufs", groups=["byte"]),
                 S(variable="ffs", groups=["byte", "bit"]),
                 S(variable="diodes", groups=["byte", "bit"]),
+                S(variable="input_side_diodes", groups=["byte", "bit"]),
             ],
         )
 
@@ -266,14 +267,17 @@ class Outreg(Placeable):
 
         r.place(self.root_clkbuf)
         for byte, (clkbuf, ffs, diodes) in enumerate(
-            zip(self.clkbufs, self.ffs, self.diodes)
+            zip(self.clkbufs, self.ffs, self.input_side_diodes or self.diodes)
         ):
             if self.reset_ties:
                 r.place(self.reset_ties[byte])
             r.place(clkbuf)
             for ff, diode in zip(ffs, diodes):
-                r.place(ff)
-                r.place(diode)
+                if self.input_side_diodes:
+                    r.place_with_diodes(ff, [diode])
+                else:
+                    r.place(ff)
+                    r.place(diode)
 
 
 class LRPlaceable(Placeable):
@@ -294,7 +298,14 @@ class LRPlaceable(Placeable):
         common: List[Instance],
         port_elements: List[str],
         place_horizontal_elements: Callable,
+        companion_diodes=None,
     ) -> int:
+        def place_vertical(row, cell):
+            diodes = (
+                companion_diodes.get(cell.getName(), ()) if companion_diodes else ()
+            )
+            row.place_with_diodes(cell, diodes)
+
         # Prologue. Split vertical elements into left and right columns
         chunks = []
         common = list(filter(lambda x: x, common))
@@ -336,7 +347,7 @@ class LRPlaceable(Placeable):
             current_row = start_row
             for el in column:
                 r = row_list[current_row]
-                r.place(el)
+                place_vertical(r, el)
                 current_row += 1
 
         Row.fill_rows(row_list, start_row, current_row)
@@ -359,7 +370,9 @@ class LRPlaceable(Placeable):
             # accommodate several controls per row without adding empty rows.
             for column in vertical_right:
                 for i, element in enumerate(column):
-                    row_list[start_row + i * row_count // len(column)].place(element)
+                    place_vertical(
+                        row_list[start_row + i * row_count // len(column)], element
+                    )
             return max_row
 
         for column in vertical_right:
@@ -368,7 +381,7 @@ class LRPlaceable(Placeable):
             current_row = start_row
             rows_per_element = max(1, row_count // len(column))
             for element in column:
-                row_list[current_row].place(element)
+                place_vertical(row_list[current_row], element)
                 current_row += rows_per_element
         return max(max_row, current_row)
 
@@ -605,6 +618,7 @@ class HigherLevelPlaceable(LRPlaceable):
                 S(variable="clkbuf"),
                 S(variable="tiezero"),
                 S(variable="di_diodes", groups=["bit"]),
+                S(variable="we_diodes", groups=["bit"]),
                 S(variable="dibufs", groups=["bit"]),
                 S(variable="webufs", groups=["bit"]),
                 S(variable="enbufs", groups=["port"]),
@@ -616,6 +630,19 @@ class HigherLevelPlaceable(LRPlaceable):
         )
 
         self.dicts_to_lists()
+
+        self.control_diodes = {}
+        if self.we_diodes:
+            # Keep each bank input and its protection diode together on the same row.
+            groups = [(self.webufs, self.we_diodes), *zip(self.abufs, self.a_diodes)]
+            for buffers, diodes in groups:
+                if len(buffers) != len(diodes):
+                    raise DataError(
+                        "Bank controls and protection diodes have different widths."
+                    )
+                for buffer, diode in zip(buffers, diodes):
+                    self.control_diodes[buffer.getName()] = [diode]
+            self.a_diodes = []  # These diodes now occupy the buffer rows.
 
         self.blocks = d2a(
             {
@@ -673,6 +700,7 @@ class HigherLevelPlaceable(LRPlaceable):
             return current_row
 
         return self.lrplace(
+            companion_diodes=self.control_diodes,
             row_list=row_list,
             start_row=current_row,
             addresses=len(self.domuxes),
