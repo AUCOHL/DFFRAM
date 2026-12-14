@@ -93,6 +93,12 @@ class PlaceRAM(OdbpyStep):
             default="ram",
         ),
         Variable(
+            "DFFRAM_PREFERRED_FILLERS",
+            List[str],
+            "Physical-only filler or decap masters from the PDK, one per site width.",
+            default=[],
+        ),
+        Variable(
             "PACK_CONTROL_COLUMNS",
             bool,
             "Distribute right-side RAM control cells across occupied rows.",
@@ -128,6 +134,8 @@ class PlaceRAM(OdbpyStep):
             self.config["RAM_SIZE"],
         ]
         raw.insert(raw.index("placeram"), "-m")
+        for master in self.config["DFFRAM_PREFERRED_FILLERS"]:
+            raw.extend(["--prefer-fill", master])
         if self.config["PACK_CONTROL_COLUMNS"]:
             raw.append("--pack-control-columns")
         if self.config["BALANCE_MUX_ROWS"]:
@@ -150,7 +158,9 @@ def calculate_halo(config: Config):
     horizontal_halo = config["HORIZONTAL_HALO"]
     vertical_halo = config["VERTICAL_HALO"]
 
-    tech_info_path = os.path.join(".", "platforms", pdk, scl, "tech.yml")
+    tech_info_path = os.path.join(
+        __file_dir__.parent, "platforms", pdk, scl, "tech.yml"
+    )
     tech_info = yaml.safe_load(open(tech_info_path))
     site_info = tech_info.get("site")
 
@@ -199,6 +209,13 @@ class Floorplan(OpenROAD.Floorplan):
             default=2.5,
         ),
         Variable(
+            "MINIMUM_CORE_HEIGHT",
+            type=Decimal,
+            description="Minimum row and power-grid height inside the macro halo.",
+            units="µm",
+            default=0,
+        ),
+        Variable(
             "MINIMUM_HEIGHT",
             type=Decimal,
             description="A minimum height to be applied",
@@ -216,6 +233,10 @@ class Floorplan(OpenROAD.Floorplan):
         )
 
         horizontal_halo, vertical_halo, _, site_height = calculate_halo(self.config)
+
+        min_core_height = self.config["MINIMUM_CORE_HEIGHT"]
+        if min_core_height > core_height:
+            core_height = math.ceil(min_core_height / site_height) * site_height
 
         die_width = core_width + horizontal_halo * 2
         die_height = core_height + vertical_halo * 2

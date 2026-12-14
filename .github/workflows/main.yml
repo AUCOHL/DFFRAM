@@ -20,6 +20,8 @@ jobs:
           make -C verification byte-writes BYTE_WRITE_WORDS=8
           make -C verification byte-writes
           make -C verification byte-writes BYTE_WRITE_WORDS=256
+      - name: Compare behavioral and cell RAM outputs
+        run: bash verification/check_behavioral.sh
       - name: Check eight-word and registered RAM read interfaces
         run: make -C verification read-interface
       - name: Verify
@@ -121,9 +123,11 @@ jobs:
             done
             exit 1
           '
-      - name: Verify placement of composite mux cells
+      - name: Verify composite mux and partial control-column placement
         if: matrix.count == '128' && matrix.width == '32'
-        run: nix develop --command openroad -no_init -exit -python verification/tests/mux_leaves.py
+        run: |
+          nix develop --command openroad -no_init -exit -python verification/tests/mux_leaves.py
+          nix develop --command openroad -no_init -exit -python verification/tests/control_columns.py
       - name: Run
         run: |
           building_blocks=ram

@@ -40,6 +40,20 @@ For example:
 ./dffram.py -p sky130A -s sky130_fd_sc_hd -b ram 8x32
 ```
 
+## Build from Python
+
+With this checkout on `PYTHONPATH` in the LibreLane environment, import `build_ram` to batch builds. The function returns the final LibreLane state. Set `output_dir` to keep each build and its product views together.
+
+```python
+import os
+from librelane_plugin_dffram.compiler import build_ram
+
+for depth in (128, 256):
+    state = build_ram(f"{depth}x32", variant="1RW1R",
+                      pdk_root=os.environ["PDK_ROOT"], output_dir=f"macros/{depth}")
+    print(depth, state.metrics.get("route__drc_errors"))
+```
+
 ## Porting to another standard-cell library
 
 1. Start with a PDK that LibreLane can harden. Confirm the PDK supplies technology and cell LEFs, Liberty timing, Verilog simulation models and GDS. Use the existing SKY130 HD and GF180MCU-D directories as worked examples. [Platform files](../platforms/)
@@ -86,6 +100,25 @@ at least 32 words. With `--balance-mux-rows`, the placer distributes each
 output mux and its input diodes across their two rows and aligns each byte.
 These three experimental options can be measured independently.
 [Measured 32-bit footprints and verification results](../benchmarks/orram/x32.md)
+
+### Simulating RAM without the standard-cell library
+
+Compile `models/ram/behavioral.v` with the parent design for functional simulation. It exports the same RAM module names, parameters and ports for all compiler depths and byte widths, including the independent read port. The eight-word model has asynchronous reads and drives high impedance when disabled. The larger models register the read outputs and return zero for a disabled port. Latch writes follow data during the selected low phase. Flip-flop writes capture on the rising edge. `verification/check_behavioral.sh` compares both models directly across read/write collisions, masks, enables and clock phases.
+
+### Connecting small SKY130 macros to a parent power grid
+
+`./dffram.py --min-core-height 165 8x32` extends the row grid and its vertical met4 supply straps. Use the parent’s met5 pitch, offset and via enclosure to choose a core height. `--min-height` sets the outer die height by adding halo. A parent PDN test with a 153.6 µm met5 pitch and 38.4 µm stripe offset produced met4-to-met5 vias on both VPWR and VGND at macro y offsets of 20 µm and 100 µm. Reproduce the via counts by running `openroad -exit verification/check_parent_grid.tcl` with `PDK_ROOT`, `MACRO_LEF` pointing to the exported RAM8 LEF, and `MACRO_Y=20` or `100`.
+
+### Physical fillers and array placement
+
+Select specific installed filler or decap masters with a LibreLane override. PlaceRAM checks their row site, physical width and supply pins. The following substitution in a SKY130A 32 × 32 latch RAM placed 48 `fill_4`, 12 `fill_8` and 822 `decap_12` EF instances. Both the default and EF layouts passed detailed-routing DRC, Magic GDS DRC, LVS and 512 routed masked-write checks. KLayout measured LI1 drawing area (67/20, merged across the die) at 56.32% with the default cells and 45.75% with the EF cells. A whole-die fraction does not certify each PDK density window.
+
+```sh
+./dffram.py -p sky130A -s sky130_fd_sc_hd 32x32 \
+  -c 'DFFRAM_PREFERRED_FILLERS=sky130_ef_sc_hd__fill_4 sky130_ef_sc_hd__fill_8 sky130_ef_sc_hd__decap_12'
+```
+
+For the 1024×16 SKY130 HD latch array, `--word-rows columns` placed all 16,384 read drivers at a single x coordinate per bit lane and row orientation. Alternate rows differed by one 0.46 µm site. [Original placement report](https://github.com/AUCOHL/DFFRAM/issues/144)
 
 ### Repairing slow-corner slew on an 8 × 32 single-port RAM
 
