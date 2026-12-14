@@ -52,6 +52,8 @@ The monolithic **1024 × 32 (4 KiB) SKY130 1RW** finished hardening at **31,867 
 
 At 4 KiB, the routed DFFRAM and native ORRAM measured **1.02827 and 1.01459 mm²**. Under matched TT extraction and a 512-cycle workload, their setup-limited periods were **22.379 and 37.261 ns**, their hold slacks at 16.5 ns were **+1.525 and −14.940 ns**, and their estimated powers were **64.037 and 43.480 mW**. A revised DFFRAM route with receiver repairs and seven relocated ports reached **18.239 ns** and **63.946 mW** with zero routing DRC. Nineteen nets still exceeded 2×, with a 26.018× peak. The generated OpenRAM occupied **0.28423 mm²**. Its 8.271 ns period comes from analytical Liberty and the full GDS deck reported 1,300 markers. [Matched post-route PPA](./benchmarks/1024x32/README.md#dffram-and-native-orram-after-detailed-routing) · [OpenRAM generation and measurements](./benchmarks/1024x32/README.md#native-openram-1rw-layout)
 
+The SKY130 HD 32 × 64 1RW1R latch layout meets the 0.75 ns maximum transition across nine extracted corners. Its worst measured slew is 0.743 ns. [64-bit macro measurements and reproduction](./benchmarks/sky130-x64/README.md)
+
 ## Installation and usage
 
 From a checkout with Nix installed, build a 1 KiB single-port macro for SKY130 HD with the following commands.

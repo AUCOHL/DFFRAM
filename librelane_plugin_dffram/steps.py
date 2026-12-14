@@ -99,6 +99,12 @@ class PlaceRAM(OdbpyStep):
             default=[],
         ),
         Variable(
+            "DFFRAM_STRONG_OUTPUT_MUX",
+            bool,
+            "Select the higher-drive SKY130 HD mux only on the macro output bus.",
+            default=False,
+        ),
+        Variable(
             "PACK_CONTROL_COLUMNS",
             bool,
             "Distribute right-side RAM control cells across occupied rows.",
@@ -136,6 +142,8 @@ class PlaceRAM(OdbpyStep):
         raw.insert(raw.index("placeram"), "-m")
         for master in self.config["DFFRAM_PREFERRED_FILLERS"]:
             raw.extend(["--prefer-fill", master])
+        if self.config["DFFRAM_STRONG_OUTPUT_MUX"]:
+            raw.append("--strong-output-mux")
         if self.config["PACK_CONTROL_COLUMNS"]:
             raw.append("--pack-control-columns")
         if self.config["BALANCE_MUX_ROWS"]:

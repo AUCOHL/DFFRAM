@@ -54,8 +54,7 @@ from librelane_plugin_dffram.compiler import BuildError, build_ram
 @cloup.option(
     "--pin-placement",
     type=cloup.Choice(["ordered", "wirelength"]),
-    default="ordered",
-    show_default=True,
+    default=None,
     help="Use the model's pin order or let OpenROAD match boundary pins to the placed cells.",
 )
 @cloup.option(
@@ -77,6 +76,16 @@ from librelane_plugin_dffram.compiler import BuildError, build_ram
     "--compact-read-drivers",
     is_flag=True,
     help="Share write-data inversion across each bank's SKY130 HD read drivers (experimental).",
+)
+@cloup.option(
+    "--ram32x64-slew-repair/--no-ram32x64-slew-repair",
+    default=None,
+    help="Split the eight-word read buses and fold the SKY130 HD 32x64 1RW1R latch array.",
+)
+@cloup.option(
+    "--ram512-timing-repair/--no-ram512-timing-repair",
+    default=None,
+    help="Use the SKY130 HD 512x64 1RW timing repair for the selected storage type.",
 )
 @cloup.option(
     "--ram8-slew-repair",

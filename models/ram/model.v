@@ -152,6 +152,7 @@ module RAM16 #( parameter   USE_LATCH=1,
 endmodule
 
 // Two eight-word slices with separately registered read outputs.
+`ifndef DFFRAM_RAM32X64_LOCAL_READ
 module RAM16_1RW1R #( parameter   USE_LATCH=1,
                             WSIZE=1 )
 (
@@ -241,6 +242,7 @@ module RAM16_1RW1R #( parameter   USE_LATCH=1,
     OUTREG #(.WIDTH(WSIZE*8)) Do1_REG ( .CLK(CLK_buf), .Di(Do1_pre), .Do(Do1) );
 
 endmodule
+`endif
 
 // 2 x RAM16 slices (128 bytes) with registered outout 
 module RAM32 #( parameter    USE_LATCH=1,
@@ -659,13 +661,22 @@ module RAM512 #(parameter   USE_LATCH=1,
 
     DEC2x4 DEC0 (.EN(EN0), .A(A0[8:7]), .SEL(SEL0));
 
+`ifdef DFFRAM_RAM512_DELAY_DATA
+    wire [WSIZE*8-1:0] write_data;
+    DFFRAM_DATA_DELAY DIBUF[WSIZE*8-1:0] (.A(Di0), .X(write_data));
+`endif
+
     generate
         genvar i;
         for (i=0; i< 4; i=i+1) begin : BANK128
             RAM128 #(.USE_LATCH(USE_LATCH), .WSIZE(WSIZE)) RAM128 (.CLK(CLK_buf),
                 .EN0(SEL0[i]), 
                 .WE0(WE0), 
-                .Di0(Di0), 
+`ifdef DFFRAM_RAM512_DELAY_DATA
+                .Di0(write_data),
+`else
+                .Di0(Di0),
+`endif
                 .Do0(Do0_pre[i]), 
                 .A0(A0[6:0]) );        
         end
