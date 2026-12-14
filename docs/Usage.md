@@ -72,6 +72,24 @@ output mux and its input diodes across their two rows and aligns each byte.
 These three experimental options can be measured independently.
 [Measured 32-bit footprints and verification results](../benchmarks/orram/x32.md)
 
+### Repairing slow-corner slew on an 8 × 32 single-port RAM
+
+`./dffram.py -p sky130A -s sky130_fd_sc_hd --ram8-slew-repair 8x32` selects stronger tristate read drivers and the select and byte-write buffers that drive them. The option applies to a standalone SKY130 HD 8 × 32 1RW macro. The external load stays at 33.442 fF and the slew limit at 0.75 ns. The larger drivers increase latch macro area by 49.8%, so select this option when the default build misses the transition limit.
+
+| SKY130A 8 × 32 build | Die area (µm²) | Slow-corner slew violations (min / nom / max RC) | Worst setup / hold slack at 16.5 ns (ns) | Detailed-route DRC | Post-route antenna |
+| --- | ---: | --- | --- | ---: | --- |
+| Default latch | 10,747.8 | 288 / 315 / 324 | +1.365 / +1.579 | 0 | 0 flagged pins |
+| Repaired latch | 16,102.9 | 0 / 0 / 0 | +1.452 / +1.422 | 0 | 0 flagged pins |
+| Repaired flip-flop (`--dff`) | 17,554.3 | 0 / 0 / 0 | +6.831 / +1.267 | 0 | 1 flagged pin, 1.859175× its limit |
+
+Both repaired builds passed slew, maximum capacitance, maximum fanout, setup and hold across all nine extracted process/RC corners. On each routed gate netlist, the three address-bit checks and all 128 masked write/readbacks passed. The eight-word macro retains its asynchronous read and high-impedance disabled output. The antenna column uses an independent check on the detailed-routing database. [Reported slew issue](https://github.com/AUCOHL/DFFRAM/issues/196) · [Independent routing and antenna check](../benchmarks/orram/check_dual_route.tcl)
+
+```sh
+make -C verification rtl-x32 WORDS=8 RAM8_SLEW_REPAIR=1 PDK_ROOT="$PDK_ROOT"
+make -C verification gate-level WORDS=8 PDK_ROOT="$PDK_ROOT" \
+    GATE_NETLIST="$PWD/products/RAM8/nl/RAM8.nl.v"
+```
+
 For a SKY130 HD 1RW1R macro, `--banked-dual-read` enables 32-word read
 banks, gated writes, compact read drivers and bit-column placement. Each
 eight-word slice has a row for shared controls between its two groups
