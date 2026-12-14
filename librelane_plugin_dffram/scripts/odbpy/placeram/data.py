@@ -308,14 +308,14 @@ class LRPlaceable(Placeable):
             column = []
             for accessor in port_elements:
                 elements: Union[List[Instance], Instance] = getattr(self, accessor)
-                if len(elements) == 0:
+                if i >= len(elements):
                     continue
                 element = elements[i]
                 if isinstance(element, list):
                     column += element
                 else:
                     column.append(element)
-            if right and len(chunks):
+            if right and i // 2 < len(chunks):
                 column += chunks[i // 2]
             target.append(column)
             right = not right
@@ -356,6 +356,8 @@ class LRPlaceable(Placeable):
             return max_row
 
         for column in vertical_right:
+            if not column:
+                continue
             current_row = start_row
             rows_per_element = max(1, row_count // len(column))
             for element in column:
