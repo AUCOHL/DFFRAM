@@ -11,6 +11,7 @@
 `endif
 
 module read_bank_select #(parameter USE_LATCH = 1, parameter WORDS = 32);
+    localparam [31:0] BEFORE_NEXT_EDGE = WORDS == 8 ? 32'h87654321 : 32'h12345678;
     reg clk = 0;
     reg [3:0] we = 0;
     reg [$clog2(WORDS)-1:0] addr = 0;
@@ -41,9 +42,9 @@ module read_bank_select #(parameter USE_LATCH = 1, parameter WORDS = 32);
             if (dout !== 32'h12345678) $fatal(1, "First word read as %h", dout);
 
             addr = 1 << addr_bit; #20;
-            if (dout !== 32'h12345678) $fatal(1, "Address bit %0d changed the sampled read to %h", addr_bit, dout);
+            if (dout !== BEFORE_NEXT_EDGE) $fatal(1, "Address bit %0d high-phase read was %h", addr_bit, dout);
             @(negedge clk); #20;
-            if (dout !== 32'h12345678) $fatal(1, "Address bit %0d changed the read in the low phase to %h", addr_bit, dout);
+            if (dout !== BEFORE_NEXT_EDGE) $fatal(1, "Address bit %0d low-phase read was %h", addr_bit, dout);
             @(posedge clk); #20;
             if (dout !== 32'h87654321) $fatal(1, "Second word read as %h", dout);
         end

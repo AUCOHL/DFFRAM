@@ -204,7 +204,11 @@ module BYTE #(  parameter   USE_LATCH=1)(
             sky130_fd_sc_hd__dlclkp_1 CG( .CLK(CLK), .GCLK(GCLK), .GATE(WE0_WIRE) );
         end
     
+`ifdef DFFRAM_RAM8_SLEW_REPAIR
+        sky130_fd_sc_hd__inv_4 SEL0INV(.Y(SEL0_B), .A(SEL0));
+`else
         sky130_fd_sc_hd__inv_1 SEL0INV(.Y(SEL0_B), .A(SEL0));
+`endif
         sky130_fd_sc_hd__and2_1 CGAND( .A(SEL0), .B(WE0), .X(WE0_WIRE) );
     
         for(i=0; i<8; i=i+1) begin : BIT
@@ -214,6 +218,8 @@ module BYTE #(  parameter   USE_LATCH=1)(
                 sky130_fd_sc_hd__dlxtp_1 STORAGE (.Q(Q_WIRE[i]), .D(Di0[i]), .GATE(GCLK) );
 `ifdef DFFRAM_COMPACT_READ
             sky130_fd_sc_hd__einvn_0 OBUF0 ( .A(Q_WIRE[i]), .Z(Do0[i]), .TE_B(SEL0_B) );
+`elsif DFFRAM_RAM8_SLEW_REPAIR
+            sky130_fd_sc_hd__ebufn_8 OBUF0 ( .A(Q_WIRE[i]), .Z(Do0[i]), .TE_B(SEL0_B) );
 `else
             sky130_fd_sc_hd__ebufn_2 OBUF0 ( .A(Q_WIRE[i]), .Z(Do0[i]), .TE_B(SEL0_B) );
 `endif
@@ -296,7 +302,11 @@ module WORD #( parameter    USE_LATCH=0,
     wire SEL0_buf;
 
     sky130_fd_sc_hd__clkbuf_4 CLKBUF (.X(CLK_buf), .A(CLK));
+`ifdef DFFRAM_RAM8_SLEW_REPAIR
+    sky130_fd_sc_hd__clkbuf_4 SEL0BUF (.X(SEL0_buf), .A(SEL0));
+`else
     sky130_fd_sc_hd__clkbuf_2 SEL0BUF (.X(SEL0_buf), .A(SEL0));
+`endif
     generate
         genvar i;
             for(i=0; i<WSIZE; i=i+1) begin : BYTE

@@ -20,7 +20,11 @@ module RAM8 #( parameter    USE_LATCH=1,
     wire                  CLK_buf;
 
     DEC3x8 DEC0 (.EN(EN0), .A(A0), .SEL(SEL0));
+`ifdef DFFRAM_RAM8_SLEW_REPAIR
+    CLKBUF_4 WEBUF[WSIZE-1:0] (.X(WE0_buf), .A(WE0));
+`else
     CLKBUF_2 WEBUF[WSIZE-1:0] (.X(WE0_buf), .A(WE0));
+`endif
     CLKBUF_2 CLKBUF (.X(CLK_buf), .A(CLK));
 
     generate

@@ -17,6 +17,7 @@ jobs:
           sudo apt-get install -y iverilog
       - name: Verify single-port SKY130 byte writes
         run: |
+          make -C verification byte-writes BYTE_WRITE_WORDS=8
           make -C verification byte-writes
           make -C verification byte-writes BYTE_WRITE_WORDS=256
       - name: Check eight-word and registered RAM read interfaces

@@ -4,7 +4,7 @@ PDK_ROOT ?= ../pdks
 PDK ?= sky130A
 SCL ?= sky130_fd_sc_hd
 BYTE_WRITE_WORDS ?= 32
-BYTE_WRITE_CIRCUITS = $(if $(filter 8,$(BYTE_WRITE_WORDS)),standard,standard inverting)
+BYTE_WRITE_CIRCUITS = $(if $(filter 8,$(BYTE_WRITE_WORDS)),standard strong,standard inverting)
 WORDS ?= 128
 USE_LATCH ?= 1
 MASK_PASSES ?= 16
@@ -22,7 +22,13 @@ else ifeq ($(VARIANT),DEFAULT)
 X32_TOP = RAM$(WORDS)
 X32_BENCHES = read_bank_select byte_writes
 ifeq ($(SCL),sky130_fd_sc_hd)
+ifeq ($(WORDS),8)
+ifeq ($(RAM8_SLEW_REPAIR),1)
+X32_RTL_FLAGS = -DDFFRAM_RAM8_SLEW_REPAIR
+endif
+else
 X32_RTL_FLAGS = -DDFFRAM_COMPACT_READ
+endif
 endif
 endif
 export PDK_ROOT
@@ -49,6 +55,7 @@ byte-writes:
 	@set -e; for storage in 0 1; do \
 	    for circuit in $(BYTE_WRITE_CIRCUITS); do \
 	        defines=""; if [ "$$circuit" = inverting ]; then defines=-DDFFRAM_COMPACT_READ; fi; \
+	        if [ "$$circuit" = strong ]; then defines=-DDFFRAM_RAM8_SLEW_REPAIR; fi; \
 	        compiled="build/tests/byte-writes-$(BYTE_WRITE_WORDS)-$$storage-$$circuit.vvp"; \
 	        iverilog -g2005 $(IVL_FLAGS) $$defines -s byte_writes \
 	            -DDFFRAM_TEST_RAM=RAM$(BYTE_WRITE_WORDS) -Pbyte_writes.WORDS=$(BYTE_WRITE_WORDS) \

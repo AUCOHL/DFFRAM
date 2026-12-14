@@ -69,6 +69,11 @@ from librelane.flows import cloup_flow_opts, Flow
     help="Share write-data inversion across each bank's SKY130 HD read drivers (experimental).",
 )
 @cloup.option(
+    "--ram8-slew-repair",
+    is_flag=True,
+    help="Use stronger read and select drivers for a standalone SKY130 HD 8x32 1RW RAM.",
+)
+@cloup.option(
     "--banked-dual-read",
     is_flag=True,
     help="Share read registers across 32 words and gate inactive write paths (experimental SKY130 HD 1RW1R).",
@@ -104,6 +109,7 @@ def main(
     balance_mux_rows,
     word_rows,
     compact_read_drivers,
+    ram8_slew_repair,
     banked_dual_read,
     receiver_diode_map,
     **kwargs,
@@ -138,6 +144,16 @@ def main(
     words = int(m[1])
     word_width = int(m[2])
     word_width_bytes = word_width // 8
+
+    if ram8_slew_repair and (
+        pdk not in ("sky130A", "sky130B")
+        or scl != "sky130_fd_sc_hd"
+        or building_blocks != "ram"
+        or variant is not None
+        or (words, word_width) != (8, 32)
+    ):
+        err("--ram8-slew-repair requires a SKY130 HD 8x32 1RW RAM.")
+        exit(os.EX_USAGE)
 
     if banked_dual_read:
         if variant != "1RW1R":
@@ -216,6 +232,8 @@ def main(
 
     rt_max_layer = tech_info["metal_layers"]["rt-max-layer"]
     synth_defines = []
+    if ram8_slew_repair:
+        synth_defines.append("DFFRAM_RAM8_SLEW_REPAIR")
     if compact_read_drivers:
         synth_defines.append("DFFRAM_COMPACT_READ")
     if banked_dual_read:
