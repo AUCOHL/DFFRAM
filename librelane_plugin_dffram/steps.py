@@ -4,6 +4,7 @@
 # Copyright ©2023 Efabless Corporation
 import os
 import math
+import sys
 from pathlib import Path
 from typing import List, Optional
 from decimal import Decimal
@@ -13,7 +14,7 @@ from librelane.common import Path as ConfigPath
 from librelane.config import Variable, Config
 from librelane.logging import warn
 from librelane.state import DesignFormat
-from librelane.steps import OpenROAD, OdbpyStep, Step
+from librelane.steps import OpenROAD, OpenROADStep, OdbpyStep, Step, StepError
 
 __file_dir__ = Path(__file__).absolute().parent
 
@@ -22,6 +23,57 @@ class STAPostPNR(OpenROAD.STAPostPNR):
     # Keep the existing --from/--to step ID within the DFFRAM flow.
     def get_script_path(self):
         return str(__file_dir__ / "scripts" / "sta_post_pnr.tcl")
+
+
+@Step.factory.register()
+class AntennaFeedback(OpenROADStep):
+    id = "DFFRAM.AntennaFeedback"
+    name = "Detailed-route antenna feedback"
+    outputs = []
+    config_vars = OpenROADStep.config_vars + [
+        Variable(
+            "DFFRAM_ANTENNA_MULTIPLE",
+            Decimal,
+            "Select receivers whose measured/allowed antenna ratio exceeds this multiple.",
+            default=Decimal(2),
+        ),
+        Variable(
+            "DFFRAM_PROPOSE_JUMPERS",
+            bool,
+            "Write a separate SKY130 HD candidate DEF with short metal jumps.",
+            default=False,
+        ),
+    ]
+
+    def get_script_path(self):
+        return str(__file_dir__ / "scripts" / "antenna_feedback.tcl")
+
+    def run(self, state_in, **kwargs):
+        views, metrics = super().run(state_in, **kwargs)
+        for kind in ("nets", "pins"):
+            reported = metrics[f"dffram__antenna__nominal_{kind}"]
+            native = metrics[f"antenna__violating__{kind}"]
+            if reported != native:
+                raise StepError(
+                    f"The antenna report contains {reported} violating {kind}. OpenROAD counted {native}."
+                )
+        if self.config["DFFRAM_PROPOSE_JUMPERS"]:
+            self.run_subprocess(
+                [
+                    sys.executable,
+                    str(__file_dir__ / "scripts" / "antenna_jumpers.py"),
+                    str(self.step_dir),
+                    str(Path(self.step_dir) / "jumpers"),
+                    "--multiple",
+                    str(self.config["DFFRAM_ANTENNA_MULTIPLE"]),
+                    "--max-layer",
+                    self.config["RT_MAX_LAYER"],
+                    "--span",
+                    "1",
+                ],
+                log_to=Path(self.step_dir) / "jumpers.log",
+            )
+        return views, metrics
 
 
 @Step.factory.register()

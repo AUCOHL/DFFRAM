@@ -35,6 +35,24 @@ Seventeen of the 19 remaining nets drive a read mux and already have one diode o
 
 On the baseline, 618 signal nets use met5. The siPath SKY130 embedded importer rejected this DEF because it reserves met5 for parent routing. The same routing-layer check accepted the released 256 × 32 1RW child as met4. Four such children passed the banked 4 KiB gate simulation. Parent physical implementation remains open. [siPath importer](https://github.com/shalan/sipath/blob/main/plugins/dffram/sipath_dffram/import_run.py) · [Verified banked wrapper](./DFFRAM1024x32_1RW_banked.v)
 
+### Compiler feedback results
+
+The compiler now accepts `--pin-placement wirelength`, `--antenna-feedback MULTIPLE` and `--propose-jumpers`. The first option places the macro pins after the standard cells. The second reports the detailed wires and produces a receiver map for a subsequent build. The third generates a candidate DEF within the configured signal-layer ceiling. These experiments used SKY130A HD, LibreLane 2.4.2, OpenROAD `edf00dff99`, four detailed-routing threads and PDK `8afc8346`. The independent checker used OpenROAD `93e80ffb10`. [Two-pass commands and output paths](../../docs/Usage.md#pin-placement-and-detailed-route-antenna-feedback) · [Measurements, verification and layout hashes](../orram/compiler-feedback.csv)
+
+| Test | Signal nets above 2× | Worst measured / allowed | Verification |
+| --- | ---: | ---: | --- |
+| 128 × 32 1RW1R, wirelength-driven pins | 3 | 3.42265× | Routed gates, routing DRC, Magic DRC, XOR and LVS passed |
+| Same design, three existing diodes moved beside the flagged receivers | 4 | 2.99380× | Same checks passed |
+| Same placement, four proposed jumps capped at met4 | **0** | **1.77475×** | Reopened connectivity and routing DRC, full Magic and KLayout GDS DRC, stream-out XOR, LVS and routed gates passed |
+| 1024 × 32 1RW, original detailed route | 143 | 27.715725× | Reopened connectivity, routing DRC, full GDS DRC, LVS and routed gates passed |
+| Same 4 KiB route, 142 proposed jumps capped at met5 | 40 | 40.579375× | Reopened connectivity and routing DRC passed. The peak worsened |
+
+The four-jumper 128 × 32 macro has 13 nets and 21 pins above nominal foundry limits. It occupies **149,611 µm²**, reaches an extracted TT setup period of **11.046 ns** and consumes an estimated **3.723 mW** on the 512-cycle, 16.5 ns workload. The registered ORRAM reference measured **185,265 µm², 11.875 ns and 4.264 mW** under the same conditions. The candidate met setup and hold at 16.5 ns in all nine corners. At TT, 8,848 slew checks and 8,208 capacitance checks still failed. Its routed gates passed the seven address-bit checks on both ports, 128 masked writes and 896 checked reads. [All nine extracted corners](../orram/compiler-feedback-corners.csv) · [Registered ORRAM reference and workload](../orram/receiver-diodes.csv)
+
+On the fixed 1024 × 32 cell placement, switching from ordered to wirelength-driven pins reduced the Manhattan distance between `EN0` and its sole input buffer from **2,350.77 to 14.97 µm**. The sum of the 80 signal-port net bounding-box half-perimeters fell from 64,284.149 to 8,600.309 µm. Both measurements are **before routing**. Independently, feeding the original detailed route's 2× report into PlaceRAM identified 149 logic receivers and one diode terminal. The subsequent placement reused 126 diodes and added 23. All 149 abutted their target, shared its signal net and had all four supply pins connected. This placement reached power-grid generation. The 19-net result above comes from the earlier per-net route selection and port edits. [Routed comparisons](./routed-antenna.csv) · [Remaining receivers](./antenna-remaining.csv)
+
+At 32 × 32 1RW, ordered and wirelength-driven pins used the same 32,969 µm² die. Detailed signal wirelength fell from 74,709 to 71,079 µm and the peak antenna ratio fell from 2.9201× to 1.602725×. A second build using four receiver diodes reached 1.2553× on 33,012 µm². All three passed routing DRC, Magic DRC, stream-out XOR, LVS and the 512 masked writes and readbacks. [Per-layout checks](../orram/compiler-feedback.csv)
+
 ### DFFRAM and native ORRAM after detailed routing
 
 | SKY130 HD, 1024 × 32, four byte-write enables | DFFRAM byte-local | ORRAM positive latch, column mux 4 |

@@ -49,6 +49,13 @@ from librelane.flows import cloup_flow_opts, Flow
 )
 @cloup.option("--latch/--dff", default=True, help="Whether to use latches or dffs")
 @cloup.option(
+    "--pin-placement",
+    type=cloup.Choice(["ordered", "wirelength"]),
+    default="ordered",
+    show_default=True,
+    help="Use the model's pin order or let OpenROAD match boundary pins to the placed cells.",
+)
+@cloup.option(
     "--pack-control-columns",
     is_flag=True,
     help="Distribute right-side RAM control cells across occupied rows (experimental).",
@@ -78,6 +85,17 @@ from librelane.flows import cloup_flow_opts, Flow
     type=cloup.Path(exists=True, dir_okay=False, resolve_path=True),
     help="Place protection diodes beside bank control pins listed in a net,pin CSV.",
 )
+@cloup.option(
+    "--antenna-feedback",
+    type=Decimal,
+    metavar="MULTIPLE",
+    help="Audit the detailed route and write a receiver-diode map for pins above this measured/allowed ratio.",
+)
+@cloup.option(
+    "--propose-jumpers",
+    is_flag=True,
+    help="With --antenna-feedback, generate a separate SKY130 HD jumper candidate up to RT_MAX_LAYER.",
+)
 @cloup_flow_opts(accept_config_files=False)
 @cloup.argument("size", default="32x32", nargs=1)
 def main(
@@ -100,12 +118,15 @@ def main(
     pdk_root,
     config_override_strings,
     latch,
+    pin_placement,
     pack_control_columns,
     balance_mux_rows,
     word_rows,
     compact_read_drivers,
     banked_dual_read,
     receiver_diode_map,
+    antenna_feedback,
+    propose_jumpers,
     **kwargs,
 ):
     if variant == "DEFAULT":
@@ -129,7 +150,9 @@ def main(
     platform_config_file = os.path.join(bb_dir, "config.yml")
     platform_config = yaml.safe_load(open(platform_config_file))
 
-    pin_order_file = os.path.join(bb_dir, "pin_order.cfg")
+    pin_order_file = (
+        os.path.join(bb_dir, "pin_order.cfg") if pin_placement == "ordered" else None
+    )
     m = re.match(r"(\d+)x(\d+)", size)
     if m is None:
         err(f"Invalid RAM size '{size}'.")
@@ -146,7 +169,16 @@ def main(
         compact_read_drivers = True
         word_rows = word_rows or "columns"
 
-    if receiver_diode_map and not (
+    if propose_jumpers and antenna_feedback is None:
+        err("--propose-jumpers requires --antenna-feedback MULTIPLE.")
+        exit(os.EX_USAGE)
+    if antenna_feedback is not None and (
+        not antenna_feedback.is_finite() or antenna_feedback < 1
+    ):
+        err("--antenna-feedback requires a finite multiple of at least 1.")
+        exit(os.EX_USAGE)
+
+    if (receiver_diode_map or antenna_feedback is not None) and not (
         (banked_dual_read and word_rows == "columns")
         or (
             variant is None
@@ -157,7 +189,7 @@ def main(
         )
     ):
         err(
-            "--receiver-diode-map requires SKY130 HD 1RW byte, paired or column placement, or --banked-dual-read with column placement."
+            "Receiver diodes require SKY130 HD 1RW byte, paired or column placement, or --banked-dual-read with column placement."
         )
         exit(os.EX_USAGE)
 
@@ -251,6 +283,15 @@ def main(
             "WORD_ROW_LAYOUT": word_rows or "hierarchical",
             **(
                 {"RECEIVER_DIODE_MAP": receiver_diode_map} if receiver_diode_map else {}
+            ),
+            **(
+                {
+                    "DFFRAM_ANTENNA_FEEDBACK": True,
+                    "DFFRAM_ANTENNA_MULTIPLE": antenna_feedback,
+                    "DFFRAM_PROPOSE_JUMPERS": propose_jumpers,
+                }
+                if antenna_feedback is not None
+                else {}
             ),
             **({"VERILOG_DEFINES": synth_defines} if synth_defines else {}),
             "VERILOG_FILES": [

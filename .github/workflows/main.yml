@@ -221,6 +221,9 @@ jobs:
             make -C "$repo/verification" gate-level WORDS=32 PDK_ROOT="$(jq -er .PDK_ROOT "$run/resolved.json")" \
               GATE_NETLIST="$PWD/products/RAM32/nl/RAM32.nl.v"
           '
+      - name: Verify routed antenna feedback and receiver-directed gates
+        if: matrix.count == '32' && matrix.width == '32' && matrix.variant == 'DEFAULT'
+        run: nix develop --command bash verification/check_antenna_feedback.sh
       - name: Record checksums of the hardened views
         run: |
           cd "$PRODUCTS_PATH"

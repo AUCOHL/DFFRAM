@@ -61,6 +61,8 @@ nix develop
 
 For banked 1RW1R, add `-v 1RW1R --banked-dual-read`. The measured antenna repairs also use a receiver map and post-route metal jumps. [Installation and build options](./docs/Usage.md) · [Reproduce the repaired layouts](./benchmarks/orram/receiver-diodes.md#using-a-prior-route-to-place-diodes)
 
+The compiler can also place macro pins using the placed cells, generate a diode map from detailed routing, and propose short metal jumps under the routing-layer ceiling. On a 128 × 32 1RW1R build, four proposed jumps brought the measured peak to **1.77475×**, with zero routing DRC markers. [Two-pass build example](./docs/Usage.md#pin-placement-and-detailed-route-antenna-feedback) · [Compiler measurements and verification](./benchmarks/1024x32/README.md#compiler-feedback-results)
+
 ### Use DFFRAM in siPath
 
 The siPath plugin can build a DFFRAM child or import an existing routed run. To use the pregenerated 1 KiB dual-port macro, unpack its bundle and matching `macro.yaml`, instantiate `RAM256_1RW1R` in the parent RTL, and bind that instance to the views directory. Both sizes were placed in test parents with all nine Liberty corners. Using them for parent exploration requires `allow_failed_signoff: true` on that instance because of the recorded electrical violations. [Copyable parent RTL, YAML and download commands](https://github.com/shalan/sipath/blob/main/plugins/dffram/README.md#use-a-child-in-a-parent)
