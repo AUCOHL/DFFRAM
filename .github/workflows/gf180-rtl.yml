@@ -25,8 +25,14 @@ jobs:
         run: |
           sudo apt-get install -y iverilog
           python -m pip install ciel==2.6.1
-          python -m ciel enable --pdk-family gf180mcu --pdk-root "$RUNNER_TEMP/pdks" \
-            -l gf180mcu_fd_sc_mcu7t5v0 -l gf180mcu_fd_ip_sram 8afc8346a57fe1ab7934ba5a6056ea8b43078e71
+          for attempt in 1 2 3; do
+            if python -m ciel enable --pdk-family gf180mcu --pdk-root "$RUNNER_TEMP/pdks" \
+              -l gf180mcu_fd_sc_mcu7t5v0 -l gf180mcu_fd_ip_sram 8afc8346a57fe1ab7934ba5a6056ea8b43078e71; then
+              break
+            fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep "$((attempt * 5))"
+          done
       - name: Verify 1RW and 1RW1R with latch and flip-flop storage
         run: |
           export PDK_ROOT="$RUNNER_TEMP/pdks"
