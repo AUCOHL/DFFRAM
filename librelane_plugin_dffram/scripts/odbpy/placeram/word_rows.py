@@ -29,7 +29,10 @@ def control_column(cell, byte_count):
     if mux_diode:
         # Different libraries number these pins within the byte or across the whole bus.
         return "bit", 8 * int(mux_diode[1]) + int(mux_diode[2]) % 8
-    bit = re.search(r"(?:FLOATBUF[01]|DIBUF|DIODE_DI)\[(\d+)\]", name)
+    local_select = re.search(r"(?:SELECT[01]BUF|ENBYTE[01])\[(\d+)\]", name)
+    if local_select:
+        return "byte", int(local_select[1])
+    bit = re.search(r"(?:READBIT|FLOATBUF[01]|DIBUF|DIODE_DI)\[(\d+)\]", name)
     if bit:
         return "bit", int(bit[1])
     byte = byte_lane(cell, byte_count)
@@ -139,18 +142,32 @@ class WordRows(Placeable):
         count = len(self.words)
         if count % 8:
             raise DataError("Bit-column placement requires complete eight-word slices.")
-        rows = row_list[start_row : start_row + count // 8 * 9]
-        word_rows = [i // 8 * 9 + i % 8 + (i % 8 >= 4) for i in range(count)]
         byte_count = len(self.words[0].bytes)
+        folds = 4 if self.layout == "folded" else 1
+        if byte_count % folds:
+            raise DataError("The folded layout requires equal byte groups on each row.")
+        bytes_per_fold = byte_count // folds
+        rows = row_list[start_row : start_row + count // 8 * 9 * folds]
+
+        # Each eight-word slice has a control row between words 3 and 4.
+        # Folding a wide word stacks four such row groups on top of each other.
+        def row_for(index, fold):
+            slice_index, offset = divmod(index, 8)
+            return (slice_index * folds + fold) * 9 + offset + (offset >= 4)
+
         companions, assigned = self.protection_diodes()
         groups = defaultdict(list)
         for first, end, cells in self.control_groups():
-            bank_rows = rows[first // 8 * 9 : end // 8 * 9]
+            bank_rows = rows[first // 8 * 9 * folds : end // 8 * 9 * folds]
             for cell in cells:
                 if cell.getName() in assigned:
                     continue
                 key = control_column(cell, byte_count)
-                eligible = bank_rows if key[0] == "word" else bank_rows[4::9]
+                eligible = bank_rows
+                if key[0] != "word":
+                    byte = key[1] // 8 if key[0] == "bit" else key[1]
+                    fold = byte // bytes_per_fold
+                    eligible = bank_rows[fold * 9 + 4 :: 9 * folds]
                 groups[key].append((cell, eligible))
 
         def place_controls(key):
@@ -159,26 +176,27 @@ class WordRows(Placeable):
                 row.place_with_diodes(cell, companions.pop(cell.getName(), ()))
 
         for byte in range(byte_count):
+            fold = byte // bytes_per_fold
             for bit in range(8):
-                for first in range(0, len(rows), 9):
+                for first in range(fold * 9, len(rows), 9 * folds):
                     word_row, shared_row = rows[first], rows[first + 4]
                     if shared_row.x < word_row.x:
                         Row.fill_rows([word_row, shared_row], 0, 2)
-                for word, index in zip(self.words, word_rows):
-                    word.bytes[byte].bits[bit].place(rows, index)
+                for index, word in enumerate(self.words):
+                    word.bytes[byte].bits[bit].place(rows, row_for(index, fold))
                 place_controls(("bit", byte * 8 + bit))
-            for word, index in zip(self.words, word_rows):
-                word.bytes[byte].place_controls(rows[index])
+            for index, word in enumerate(self.words):
+                word.bytes[byte].place_controls(rows[row_for(index, fold)])
             place_controls(("byte", byte))
-        for word, index in zip(self.words, word_rows):
-            word.place_controls(rows[index])
+        for index, word in enumerate(self.words):
+            word.place_controls(rows[row_for(index, folds // 2)])
         place_controls(("word", 0))
         if companions:
             raise DataError(f"Unplaced antenna receivers: {', '.join(companions)}")
         return start_row + len(rows)
 
     def place(self, row_list, start_row=0):
-        if self.layout == "columns":
+        if self.layout in ("columns", "folded"):
             return self.place_columns(row_list, start_row)
         if self.layout == "edge":
             for i, word in enumerate(self.words, start_row):

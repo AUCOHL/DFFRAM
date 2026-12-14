@@ -189,6 +189,10 @@ Each `*-dffram-antennafeedback` directory contains the OpenROAD `antenna.rpt`, t
 
 `--propose-jumpers` also writes the audited `ram.def`, a trial layout in `jumpers/ram.def`, and the proposed via locations in `jumpers/jumps.csv`. The generator respects `RT_MAX_LAYER` (met4 by default on SKY130 HD). The normal flow continues with the original detailed route. Before using a trial layout, reopen it, check connectivity and routing DRC, compare the per-net and worst antenna ratios, and regenerate timing and physical views from the accepted wires. [Independent checks and per-net selection](../benchmarks/orram/receiver-diodes.md#using-a-prior-route-to-place-diodes) · [Compiler measurements](../benchmarks/1024x32/README.md#compiler-feedback-results)
 
+### 64-bit SKY130 HD timing configurations
+
+The default 32 × 64 1RW1R latch layout folds each word across four row groups and gives each eight-word read bus a local mux. The default 512 × 64 1RW layout uses bit columns. Its latch version delays the 64 write-data inputs for hold time. Its flip-flop version increases the drive of the 64 final read muxes. Explicit placement options continue to select their requested layout. Use `--no-ram32x64-slew-repair` or `--no-ram512-timing-repair` to reproduce the earlier defaults. [Build commands, gate tests and post-route timing](../benchmarks/sky130-x64/README.md)
+
 ### Secret Menu
 DFFRAM supports a number of secret options you can use to further customize your experience. They are all passed as environment variables:
 

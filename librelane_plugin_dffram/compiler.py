@@ -33,12 +33,14 @@ def build_ram(
     default_clock_period=Decimal(20),
     min_height=Decimal(0),
     min_core_height=Decimal(0),
-    pin_placement="ordered",
+    pin_placement=None,
     pack_control_columns=False,
     balance_mux_rows=False,
     word_rows=None,
     compact_read_drivers=False,
     ram8_slew_repair=False,
+    ram512_timing_repair=None,
+    ram32x64_slew_repair=None,
     banked_dual_read=False,
     receiver_diode_map=None,
     antenna_feedback=None,
@@ -94,9 +96,6 @@ def build_ram(
     platform_config_file = os.path.join(bb_dir, "config.yml")
     platform_config = yaml.safe_load(open(platform_config_file))
 
-    pin_order_file = (
-        os.path.join(bb_dir, "pin_order.cfg") if pin_placement == "ordered" else None
-    )
     m = re.fullmatch(r"(\d+)x(\d+)", size)
     if m is None:
         raise BuildError(f"Invalid RAM size '{size}'.")
@@ -104,6 +103,63 @@ def build_ram(
     words = int(m[1])
     word_width = int(m[2])
     word_width_bytes = word_width // 8
+
+    sky130_hd_ram = (
+        pdk in ("sky130A", "sky130B")
+        and scl == "sky130_fd_sc_hd"
+        and building_blocks == "ram"
+    )
+    dual32x64 = (
+        sky130_hd_ram
+        and (words, word_width) == (32, 64)
+        and variant == "1RW1R"
+        and latch
+    )
+    single512x64 = (
+        sky130_hd_ram and (words, word_width) == (512, 64) and variant is None
+    )
+    default_layout = not any(
+        (
+            word_rows,
+            pack_control_columns,
+            balance_mux_rows,
+            banked_dual_read,
+            compact_read_drivers,
+        )
+    )
+    if ram32x64_slew_repair is None:
+        ram32x64_slew_repair = dual32x64 and default_layout
+    if ram512_timing_repair is None:
+        ram512_timing_repair = single512x64 and default_layout
+
+    pin_placement = pin_placement or (
+        "wirelength" if ram32x64_slew_repair else "ordered"
+    )
+    pin_order_file = (
+        os.path.join(bb_dir, "pin_order.cfg") if pin_placement == "ordered" else None
+    )
+
+    if ram32x64_slew_repair:
+        if not dual32x64:
+            raise BuildError(
+                "--ram32x64-slew-repair requires a SKY130 HD 32x64 1RW1R latch RAM."
+            )
+        if (
+            banked_dual_read
+            or compact_read_drivers
+            or word_rows not in (None, "folded")
+        ):
+            raise BuildError(
+                "The 32x64 repair uses its own read circuit and folded placement."
+            )
+        word_rows = "folded"
+
+    if ram512_timing_repair:
+        if not single512x64:
+            raise BuildError(
+                "--ram512-timing-repair requires a SKY130 HD 512x64 1RW RAM."
+            )
+        word_rows = word_rows or "columns"
 
     if ram8_slew_repair and (
         pdk not in ("sky130A", "sky130B")
@@ -204,6 +260,10 @@ def build_ram(
 
     rt_max_layer = tech_info["metal_layers"]["rt-max-layer"]
     synth_defines = []
+    if ram32x64_slew_repair:
+        synth_defines.append("DFFRAM_RAM32X64_LOCAL_READ")
+    if ram512_timing_repair and latch:
+        synth_defines.append("DFFRAM_RAM512_DELAY_DATA")
     if ram8_slew_repair:
         synth_defines.append("DFFRAM_RAM8_SLEW_REPAIR")
     if compact_read_drivers:
@@ -227,6 +287,7 @@ def build_ram(
             "BUILDING_BLOCKS": building_blocks,
             "PACK_CONTROL_COLUMNS": pack_control_columns,
             "BALANCE_MUX_ROWS": balance_mux_rows,
+            "DFFRAM_STRONG_OUTPUT_MUX": ram512_timing_repair and not latch,
             "WORD_ROW_LAYOUT": word_rows or "hierarchical",
             **(
                 {"RECEIVER_DIODE_MAP": receiver_diode_map} if receiver_diode_map else {}
@@ -244,6 +305,11 @@ def build_ram(
             "VERILOG_FILES": [
                 block_definitions_used,
                 bb_used,
+                *(
+                    [os.path.join(pdk_dir, "ram16_local_read.v")]
+                    if ram32x64_slew_repair
+                    else []
+                ),
             ],
             "SYNTH_ELABORATE_ONLY": True,
             "SYNTH_ELABORATE_FLATTEN": True,

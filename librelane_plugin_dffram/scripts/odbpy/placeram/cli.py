@@ -53,6 +53,7 @@ class Placer:
         word_rows=None,
         receiver_diode_map=None,
         preferred_fillers=(),
+        strong_output_mux=False,
     ):
         # Initialize Database
         self.ord_tech = Tech()
@@ -127,6 +128,42 @@ class Placer:
             selected_widths.add(sites)
 
         fill_cell_sizes = list(self.fill_cells_by_sites)
+
+        if strong_output_mux:
+            # Resize just the drivers of the macro pins. This happens before measuring the rows.
+            target = self.db.findMaster("sky130_fd_sc_hd__mux4_4")
+            if target is None:
+                raise ValueError(
+                    "The SKY130 HD drive-4 mux is missing from the loaded LEF"
+                )
+            outputs = [
+                term
+                for term in self.block.getBTerms()
+                if re.fullmatch(r"Do0\[\d+\]", term.getName())
+            ]
+            if len(outputs) != word_width:
+                raise ValueError(
+                    f"Expected {word_width} read-data pins, found {len(outputs)}"
+                )
+            for output in outputs:
+                drivers = [
+                    pin.getInst()
+                    for pin in output.getNet().getITerms()
+                    if pin.getMTerm().getIoType() == "OUTPUT"
+                ]
+                if len(drivers) != 1 or drivers[0].getMaster().getName() not in (
+                    "sky130_fd_sc_hd__mux4_1",
+                    target.getName(),
+                ):
+                    raise ValueError(
+                        f"{output.getName()} must have a single SKY130 HD mux4 driver"
+                    )
+                if drivers[0].getMaster().getName() != target.getName():
+                    drivers[0].swapMaster(target)
+                    if drivers[0].getMaster().getName() != target.getName():
+                        raise ValueError(
+                            f"Could not resize driver of {output.getName()}"
+                        )
         self.instances = self.block.getInsts()
         eprint("Found %i instances…" % len(self.instances))
 
@@ -267,9 +304,12 @@ def check_readable(file):
     multiple=True,
     help="Preferred PDK filler master for its physical width.",
 )
+@click.option("--strong-output-mux", is_flag=True)
 @click.option("--pack-control-columns", is_flag=True)
 @click.option("--balance-mux-rows", is_flag=True)
-@click.option("--word-rows", type=click.Choice(["edge", "byte", "paired", "columns"]))
+@click.option(
+    "--word-rows", type=click.Choice(["edge", "byte", "paired", "columns", "folded"])
+)
 @click.option("--receiver-diode-map", type=click.Path(exists=True, dir_okay=False))
 @click.option(
     "-r",
@@ -305,6 +345,7 @@ def cli(
     word_rows,
     receiver_diode_map,
     prefer_fill,
+    strong_output_mux,
 ):
     pdk, scl, blocks = building_blocks.split(":")
     source_root = Path(__file__).resolve().parents[4]
@@ -354,6 +395,7 @@ def cli(
         word_rows,
         receiver_diode_map,
         prefer_fill,
+        strong_output_mux,
     )
 
     if represent is not None:

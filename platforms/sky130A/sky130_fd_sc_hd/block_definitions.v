@@ -44,7 +44,11 @@ module DEC3x8 (
     sky130_fd_sc_hd__clkbuf_2 ENBUF (.X(EN_buf), .A(EN));
     
     (* keep = "true" *)
+`ifdef DFFRAM_RAM32X64_LOCAL_READ
+    sky130_fd_sc_hd__nor4b_4   AND0 ( .Y(SEL[0])  , .A(A_buf[0]), .B(A_buf[1])  , .C(A_buf[2]), .D_N(EN_buf) ); // 000
+`else
     sky130_fd_sc_hd__nor4b_2   AND0 ( .Y(SEL[0])  , .A(A_buf[0]), .B(A_buf[1])  , .C(A_buf[2]), .D_N(EN_buf) ); // 000
+`endif
 
     sky130_fd_sc_hd__and4bb_2   AND1 ( .X(SEL[1])  , .A_N(A_buf[2]), .B_N(A_buf[1]), .C(A_buf[0])  , .D(EN_buf) ); // 001
     sky130_fd_sc_hd__and4bb_2   AND2 ( .X(SEL[2])  , .A_N(A_buf[2]), .B_N(A_buf[0]), .C(A_buf[1])  , .D(EN_buf) ); // 010
@@ -134,8 +138,13 @@ module MUX2x1 #(parameter   WIDTH=32)
     // The select is registered at the rising edge of CLK, like the data in the slices' output
     // registers (OUTREG): the output is the word addressed at that edge, whatever the address
     // is afterwards. Without it, the output followed the current address bits.
+`ifdef DFFRAM_RAM32X64_LOCAL_READ
+    sky130_fd_sc_hd__dfxtp_4 SELREG[0:0] (.D(S), .Q(S_REG), .CLK(CLK));
+    sky130_fd_sc_hd__clkbuf_16 SEL0BUF[SIZE-1:0] (.X(SEL), .A(S_REG[0]));
+`else
     sky130_fd_sc_hd__dfxtp_1 SELREG[0:0] (.D(S), .Q(S_REG), .CLK(CLK));
     sky130_fd_sc_hd__clkbuf_2 SEL0BUF[SIZE-1:0] (.X(SEL), .A(S_REG[0]));
+`endif
     generate
         genvar i;
         for(i=0; i<SIZE; i=i+1) begin : M
@@ -145,7 +154,11 @@ module MUX2x1 #(parameter   WIDTH=32)
             (* keep = "true" *)
             sky130_fd_sc_hd__diode_2 DIODE_A1MUX [(i+1)*8-1:i*8] (.DIODE(A1[(i+1)*8-1:i*8])); 
 `endif
+`ifdef DFFRAM_RAM32X64_LOCAL_READ
+            sky130_fd_sc_hd__mux2_4 MUX[7:0] (.A0(A0[(i+1)*8-1:i*8]), .A1(A1[(i+1)*8-1:i*8]), .S(SEL[i]), .X(X[(i+1)*8-1:i*8]) );
+`else
             sky130_fd_sc_hd__mux2_1 MUX[7:0] (.A0(A0[(i+1)*8-1:i*8]), .A1(A1[(i+1)*8-1:i*8]), .S(SEL[i]), .X(X[(i+1)*8-1:i*8]) );
+`endif
         end
     endgenerate
 endmodule
@@ -161,7 +174,11 @@ module OUTREG #(parameter WIDTH=32)
     wire [BYTE_CNT-1:0] CLKBUF;
     wire CLK_buf;
     
+`ifdef DFFRAM_RAM32X64_LOCAL_READ
+    sky130_fd_sc_hd__clkbuf_16 Root_CLKBUF (.X(CLK_buf), .A(CLK));
+`else
     sky130_fd_sc_hd__clkbuf_4 Root_CLKBUF (.X(CLK_buf), .A(CLK));
+`endif
     sky130_fd_sc_hd__clkbuf_4 Do_CLKBUF [BYTE_CNT-1:0] (.X(CLKBUF), .A(CLK_buf) );
     
     generate
@@ -171,7 +188,11 @@ module OUTREG #(parameter WIDTH=32)
                 (* keep = "true" *)
                 sky130_fd_sc_hd__diode_2 DIODE [7:0] (.DIODE(Di[(i+1)*8-1:i*8]));
             `endif
+`ifdef DFFRAM_RAM32X64_LOCAL_READ
+            sky130_fd_sc_hd__dfxtp_4 Do_FF [7:0] ( .D(Di[(i+1)*8-1:i*8]), .Q(Do[(i+1)*8-1:i*8]), .CLK(CLKBUF[i]) );
+`else
             sky130_fd_sc_hd__dfxtp_1 Do_FF [7:0] ( .D(Di[(i+1)*8-1:i*8]), .Q(Do[(i+1)*8-1:i*8]), .CLK(CLKBUF[i]) );
+`endif
         end
     endgenerate
 endmodule
@@ -256,9 +277,17 @@ module BYTE_1RW1R #(  parameter   USE_LATCH=1)(
 `else
         if(USE_LATCH == 1) begin
             sky130_fd_sc_hd__inv_1 CLKINV(.Y(CLK_B), .A(CLK));
+`ifdef DFFRAM_RAM32X64_LOCAL_READ
+            sky130_fd_sc_hd__dlclkp_4 CG( .CLK(CLK_B), .GCLK(GCLK), .GATE(WE0_WIRE) );
+`else
             sky130_fd_sc_hd__dlclkp_1 CG( .CLK(CLK_B), .GCLK(GCLK), .GATE(WE0_WIRE) );
+`endif
         end else
+`ifdef DFFRAM_RAM32X64_LOCAL_READ
+            sky130_fd_sc_hd__dlclkp_4 CG( .CLK(CLK), .GCLK(GCLK), .GATE(WE0_WIRE) );
+`else
             sky130_fd_sc_hd__dlclkp_1 CG( .CLK(CLK), .GCLK(GCLK), .GATE(WE0_WIRE) );
+`endif
     
 `endif
 `ifdef DFFRAM_BANKED_DUAL_READ
@@ -266,8 +295,13 @@ module BYTE_1RW1R #(  parameter   USE_LATCH=1)(
         assign SEL0_B = SEL0;
         assign SEL1_B = SEL1;
 `else
+`ifdef DFFRAM_RAM32X64_LOCAL_READ
+        sky130_fd_sc_hd__inv_8 SEL0INV (.Y(SEL0_B), .A(SEL0));
+        sky130_fd_sc_hd__inv_8 SEL1INV (.Y(SEL1_B), .A(SEL1));
+`else
         sky130_fd_sc_hd__inv_1 SEL0INV (.Y(SEL0_B), .A(SEL0));
         sky130_fd_sc_hd__inv_1 SEL1INV (.Y(SEL1_B), .A(SEL1));
+`endif
         sky130_fd_sc_hd__and2_1 CGAND( .A(SEL0), .B(WE0), .X(WE0_WIRE) );
 `endif
     
@@ -280,6 +314,9 @@ module BYTE_1RW1R #(  parameter   USE_LATCH=1)(
 `ifdef DFFRAM_COMPACT_READ
             sky130_fd_sc_hd__einvn_0 OBUF0 ( .A(Q_WIRE[i]), .Z(Do0[i]), .TE_B(SEL0_B) );
             sky130_fd_sc_hd__einvn_0 OBUF1 ( .A(Q_WIRE[i]), .Z(Do1[i]), .TE_B(SEL1_B) );
+`elsif DFFRAM_RAM32X64_LOCAL_READ
+            sky130_fd_sc_hd__ebufn_8 OBUF0 ( .A(Q_WIRE[i]), .Z(Do0[i]), .TE_B(SEL0_B) );
+            sky130_fd_sc_hd__ebufn_8 OBUF1 ( .A(Q_WIRE[i]), .Z(Do1[i]), .TE_B(SEL1_B) );
 `else
             sky130_fd_sc_hd__ebufn_2 OBUF0 ( .A(Q_WIRE[i]), .Z(Do0[i]), .TE_B(SEL0_B) );
             sky130_fd_sc_hd__ebufn_2 OBUF1 ( .A(Q_WIRE[i]), .Z(Do1[i]), .TE_B(SEL1_B) );
@@ -333,6 +370,10 @@ module WORD_1RW1R #( parameter  USE_LATCH=1,
     sky130_fd_sc_hd__clkinv_4 SEL0BUF (.Y(SEL0_buf), .A(SEL0));
     sky130_fd_sc_hd__clkinv_4 SEL1BUF (.Y(SEL1_buf), .A(SEL1));
     sky130_fd_sc_hd__dlclkp_2 CLKBUF (.GCLK(CLK_buf), .CLK(CLK), .GATE(SEL0));
+`elsif DFFRAM_RAM32X64_LOCAL_READ
+    sky130_fd_sc_hd__clkbuf_16 SEL0BUF (.X(SEL0_buf), .A(SEL0));
+    sky130_fd_sc_hd__clkbuf_16 SEL1BUF (.X(SEL1_buf), .A(SEL1));
+    sky130_fd_sc_hd__clkbuf_16 CLKBUF (.X(CLK_buf), .A(CLK));
 `else
     sky130_fd_sc_hd__clkbuf_2 SEL0BUF (.X(SEL0_buf), .A(SEL0));
     sky130_fd_sc_hd__clkbuf_2 SEL1BUF (.X(SEL1_buf), .A(SEL1));
@@ -496,3 +537,9 @@ module RFWORD0 #(parameter WSIZE=32)
         end
     endgenerate 
 endmodule
+
+`ifdef DFFRAM_RAM512_DELAY_DATA
+module DFFRAM_DATA_DELAY(input A, output X);
+    sky130_fd_sc_hd__clkdlybuf4s50_2 __cell__ (.A(A), .X(X));
+endmodule
+`endif
