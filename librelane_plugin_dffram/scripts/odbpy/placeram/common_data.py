@@ -27,7 +27,8 @@ class Mux(Placeable):
                 S(variable="sel_diodes", groups=["selection_line"]),
                 S(variable="selregs", groups=["selection_line"]),
                 S(variable="selbufs", groups=["selection_line", "byte"]),
-                S(variable="muxes", groups=["byte", "bit"]),
+                # A library can implement one bit's mux with several leaf cells.
+                S(variable="muxes", groups=["byte", "bit", "leaf"]),
                 S(
                     variable="mux_input_diodes",
                     groups=["byte", "bit", "line"],
@@ -66,16 +67,15 @@ class Mux(Placeable):
             Row.fill_rows(row_list, fill_from, fill_to)
 
         balance = self.balance_rows and diode_row is not None
-        byte = len(self.muxes)
-        for i in range(byte):
-            for mux, line_diodes in zip_longest(
-                self.muxes[i], self.mux_input_diodes[i]
-            ):
+        for byte, bit_muxes in enumerate(self.muxes):
+            byte_diodes = self.mux_input_diodes[byte] if self.mux_input_diodes else []
+            for mux_cells, line_diodes in zip_longest(bit_muxes, byte_diodes):
                 # Put the mux on the shorter row and its input diodes opposite it.
                 mux_row, inputs_row = row, diode_row
                 if balance and line_diodes and diode_row.x < row.x:
                     mux_row, inputs_row = diode_row, row
-                mux_row.place(mux)
+                for cell in mux_cells:
+                    mux_row.place(cell)
                 if line_diodes is not None:
                     for diode in line_diodes:
                         inputs_row.place(diode)

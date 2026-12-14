@@ -2,6 +2,8 @@
 
 DFFRAM builds RAMs with byte-write enables and register files from standard-cell latches or flip-flops. Its placer arranges the storage and control cells, and OpenROAD routes the macro. You can compile a size from source or use a pregenerated hard macro in a parent design. [Compiler setup](./docs/Usage.md) · [Latest SKY130 macro release](https://github.com/AUCOHL/DFFRAM/releases/latest) · [Use with siPath](https://github.com/shalan/sipath/blob/main/plugins/dffram/README.md)
 
+The compiler targets SKY130A and SKY130B with the high-density library, and has an experimental 7-track GF180MCU-D port. IHP SG13G2 is currently unsupported. [Platform support and verification](#platform-support-status)
+
 ## Post-layout results
 
 <a id="comparisons"></a>
@@ -63,7 +65,14 @@ The siPath plugin can build a DFFRAM child or import an existing routed run. To 
 
 ## Platform support status
 
-Earlier builds reached signoff on SKY130A and SKY130B with latch and flip-flop storage. The original SKY130A latch implementation has silicon history. [Historical platform qualification](https://github.com/AUCOHL/DFFRAM/blob/ba5268492ab1e6135329d571cf9724766233a230/Readme.md#platform-support-status)
+| PDK | Standard-cell library | Compiler and macro status |
+| --- | --- | --- |
+| SKY130A | `sky130_fd_sc_hd` | Released hard macros, current hardening CI and verified x32 layouts. The original latch implementation has silicon history. |
+| SKY130B | `sky130_fd_sc_hd` | Shares the SKY130A cell mapping. Earlier latch and flip-flop builds reached signoff. The current release and x32 measurements use SKY130A. |
+| GF180MCU-D | `gf180mcu_fd_sc_mcu7t5v0` | Experimental. The 128 × 32 and 256 × 32 macros have RTL and routed 1RW1R gate verification. |
+| IHP SG13G2 | — | Unsupported. DFFRAM has no SG13G2 cell mapping, hardening configuration or verified macro. |
+
+The siPath DFFRAM plugin accepts SKY130A and SKY130B with the HD library. The GF180 builds below use the DFFRAM compiler directly. [Compiler platforms](./platforms/) · [Historical SKY130 qualification](https://github.com/AUCOHL/DFFRAM/blob/ba5268492ab1e6135329d571cf9724766233a230/Readme.md#platform-support-status) · [siPath plugin](https://github.com/shalan/sipath/tree/main/plugins/dffram)
 
 **GF180MCU-D** has a 7-track DFFRAM implementation. Both 128 × 32 and 256 × 32 passed directed RTL with latches and flip-flops in both port configurations. Both 1RW1R latch macros passed routed gate simulation, detailed-routing DRC, Magic GDS DRC and cell-level LVS. They remain experimental. Peak antenna ratios are **3.42915× and 5.72445×**. Both miss extracted TT setup at 16.5 ns and have incomplete SDF pulse-width and minimum-period annotations. For a single port, the tested x32 wrapper instantiates four foundry SRAMs at either depth. OpenRAM lists experimental GF180 ROM support only. [GF180 layout, timing, power and verification](./benchmarks/gf180/README.md) · [GF180 single-port wrapper](./benchmarks/gf180/foundry_x32.v)
 
@@ -78,7 +87,7 @@ The compiler arranges bytes into words and words into banks. PlaceRAM positions 
 
 [One byte](./docs/img/1x8.png) · [One 32-bit word](./docs/img/1x32.png) · [Eight words](./docs/img/8x32.png) · [32 words](./docs/img/32x32.png) · [8 KiB layout](./docs/img/8kb_layout.png)
 
-The original 32-bit comparison includes OpenRAM, the DFFRAM compiler, OpenROAD placement and OpenLane RTL flows. The 2025 release audit identifies which of its GDS streams match their LEF and netlist. [Historical comparison table](https://github.com/AUCOHL/DFFRAM/blob/7f72ed4833fffdcdaeb95fccd442e4660ab28f6a/Readme.md#comparisons) · [2025 archive audit](./benchmarks/orram/README.md#prebuilt-release-views)
+In the original 32-bit comparison, **DFFRAM Compiler** uses PlaceRAM to place the structural RAM cells. **DFFRAM/OpenLane** feeds the structural RAM to OpenLane and uses OpenROAD’s general-purpose placer. **RTL/OpenLane** starts from behavioral Verilog, so synthesis also chooses the cells. All three use open-source tools. [Historical comparison table](https://github.com/AUCOHL/DFFRAM/blob/7f72ed4833fffdcdaeb95fccd442e4660ab28f6a/Readme.md#comparisons) · [2025 archive audit](./benchmarks/orram/README.md#prebuilt-release-views)
 
 </details>
 
@@ -93,9 +102,13 @@ The original 32-bit comparison includes OpenRAM, the DFFRAM compiler, OpenROAD p
 
 [Main branch CI](https://github.com/AUCOHL/DFFRAM/actions/workflows/main.yml?query=branch%3Amain) · [FOSSi community chat](https://fossi-chat.org)
 
+## Acknowledgments
+
+We thank Google for the gifts that funded the DFFRAM project.
+
 ## Copyright and licensing
 
-Copyright ©2020-2023 The American University in Cairo
+Copyright ©2020-2026 The The American University in Cairo Open Hardware Lab
 
 Licensed under the Apache License, Version 2.0 (the "Open Source License"); you
 may not use this file except in compliance with the Open Source License. You may

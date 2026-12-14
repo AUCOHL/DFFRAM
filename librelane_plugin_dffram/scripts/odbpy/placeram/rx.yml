@@ -3,7 +3,7 @@ Mux:
   selregs: \bSELREG\\\[(\d+)\\\]
   selbufs: \bSEL(\d+)BUF\\\[(\d+)\\\]
   sel_diodes: \bSEL_DIODE\\\[(\d+)\\\]
-  muxes: \bM\\\[(\d+)\\\]\.MUX\\\[(\d+)\\\]
+  muxes: \bM\\\[(\d+)\\\]\.MUX\\\[(\d+)\\\]($|\..+$)
   mux_input_diodes: \bM\\\[(\d+)\\\]\.DIODE_A(\d+)MUX\\\[(\d+)\\\]
 Decoder2x4:
   and_gates: \bAND(\d+)\b

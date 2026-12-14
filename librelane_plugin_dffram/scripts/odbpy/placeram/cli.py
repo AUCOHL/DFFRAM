@@ -143,6 +143,11 @@ class Placer:
         eprint("Starting placement…")
         print(f"Placing across {len(self.rows)} rows…")
         last_row = self.hierarchy.place(self.rows)
+        unplaced = [inst.getName() for inst in self.instances if not inst.isPlaced()]
+        if unplaced:
+            raise data.DataError(
+                f"{len(unplaced)} instances left unplaced, including {', '.join(unplaced[:5])}"
+            )
 
         print(f"Placement concluded with {last_row} rows…")
         Row.fill_rows(self.rows, 0, last_row)
