@@ -14,6 +14,8 @@ from librelane.common import mkdirp
 from librelane.logging import err
 from librelane.flows import cloup_flow_opts, Flow
 
+import librelane_plugin_dffram  # noqa: F401
+
 
 @cloup.command()
 @cloup.option("-b", "--building-blocks", default="ram")
@@ -138,7 +140,18 @@ def main(
     if variant == "DEFAULT":
         variant = None
 
-    scl = scl or "sky130_fd_sc_hd"
+    if pdk == "ihp-sg13g2":
+        from librelane import __version__
+
+        if int(__version__.split(".")[0]) < 3:
+            err("Use LibreLane 3.0.17 with its pinned IHP SG13G2 PDK.")
+            exit(os.EX_CONFIG)
+        if building_blocks != "ram":
+            err("The IHP SG13G2 port currently maps the RAM building blocks.")
+            exit(os.EX_USAGE)
+        scl = scl or "sg13g2_stdcell"
+    else:
+        scl = scl or "sky130_fd_sc_hd"
     platform = f"{pdk}:{scl}"
 
     bb_dir = os.path.join(".", "models", building_blocks)
@@ -320,6 +333,8 @@ def main(
             "SYNTH_ELABORATE_FLATTEN": True,
             "SYNTH_PARAMETERS": [f"WSIZE={logical_width}", f"USE_LATCH={int(latch)}"],
             "GRT_REPAIR_ANTENNAS": False,
+            # PlaceRAM already fills every site. Post-route jumpers preserve this placement.
+            **({"DRT_ANTENNA_REPAIR_JUMPER_ONLY": True} if pdk == "ihp-sg13g2" else {}),
             "MINIMUM_HEIGHT": min_height,
             "VERTICAL_HALO": vertical_halo,
             "HORIZONTAL_HALO": horizontal_halo,

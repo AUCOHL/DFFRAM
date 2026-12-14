@@ -1,0 +1,16 @@
+metal_layers:
+  hor-layer: Metal3
+  ver-layer: Metal2
+  rt-max-layer: Metal5
+site:
+  width: 0.48
+  height: 3.78
+  name: CoreSite
+sta:
+  clock_periods:
+    ram:
+      "*": 16.5
+fills:
+  fill: sg13g2_fill_(\d+)$
+  decap: sg13g2_decap_(\d+)$
+  diode: sg13g2_antennanp$

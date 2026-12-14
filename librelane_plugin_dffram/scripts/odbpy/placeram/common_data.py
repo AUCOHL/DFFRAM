@@ -24,6 +24,7 @@ class Mux(Placeable):
         self.sieve(
             instances,
             [
+                S(variable="reset_tie"),
                 S(variable="sel_diodes", groups=["selection_line"]),
                 S(variable="selregs", groups=["selection_line"]),
                 S(variable="selbufs", groups=["selection_line", "byte"]),
@@ -53,6 +54,9 @@ class Mux(Placeable):
             row_increment = 2
 
         fill_to = current_row + row_increment
+
+        if self.reset_tie is not None:
+            row.place(self.reset_tie)
 
         # the selection registers go in front of the buffers they drive
         for diode, reg, line_buffers in zip_longest(
