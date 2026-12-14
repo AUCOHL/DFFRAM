@@ -3,6 +3,7 @@
 # Copyright ©2020-2025, The American University in Cairo
 
 import os
+from pathlib import Path
 import re
 import traceback
 
@@ -51,6 +52,7 @@ class Placer:
         balance_mux_rows=False,
         word_rows=None,
         receiver_diode_map=None,
+        preferred_fillers=(),
     ):
         # Initialize Database
         self.ord_tech = Tech()
@@ -97,6 +99,33 @@ class Placer:
             raise ValueError(
                 "A single-site filler is required to close placement row gaps"
             )
+        self.preferred_fillers = set(preferred_fillers)
+        by_name = {master.getName(): master for master in self.cells}
+        selected_widths = set()
+        for name in preferred_fillers:
+            master = by_name.get(name)
+            if master is None:
+                raise ValueError(f"Filler {name} is missing from the loaded PDK LEFs")
+            if any(
+                pin.getSigType() not in ("POWER", "GROUND")
+                for pin in master.getMTerms()
+            ):
+                raise ValueError(f"Filler {name} has signal pins")
+            site = master.getSite()
+            if (
+                site is None
+                or site.getName() != regular_site.getName()
+                or master.getHeight() != regular_site.getHeight()
+            ):
+                raise ValueError(f"Filler {name} does not fit the placement row")
+            sites, remainder = divmod(master.getWidth(), regular_site.getWidth())
+            if not sites or remainder or sites == tap_width or sites in selected_widths:
+                raise ValueError(
+                    f"Invalid, duplicate or reserved tap width for filler {name}"
+                )
+            self.fill_cells_by_sites[sites] = master
+            selected_widths.add(sites)
+
         fill_cell_sizes = list(self.fill_cells_by_sites)
         self.instances = self.block.getInsts()
         eprint("Found %i instances…" % len(self.instances))
@@ -198,6 +227,8 @@ class Placer:
         for cell in self.block.getInsts():
             master = cell.getMaster()
             master_name = master.getName()
+            if master_name in self.preferred_fillers:
+                continue
             type = "nonfiller"
             for incoming_type, rx in self.fill_cell_data.items():
                 if re.match(rx, master_name) is not None:
@@ -231,6 +262,11 @@ def check_readable(file):
 @click.option("-o", "--output-odb", required=True)
 @click.option("--output-def", type=str, required=False, default=None)
 @click.option("-s", "--size", required=True, help="RAM Size (ex. 8x32, 16x32…)")
+@click.option(
+    "--prefer-fill",
+    multiple=True,
+    help="Preferred PDK filler master for its physical width.",
+)
 @click.option("--pack-control-columns", is_flag=True)
 @click.option("--balance-mux-rows", is_flag=True)
 @click.option("--word-rows", type=click.Choice(["edge", "byte", "paired", "columns"]))
@@ -268,14 +304,16 @@ def cli(
     balance_mux_rows,
     word_rows,
     receiver_diode_map,
+    prefer_fill,
 ):
     pdk, scl, blocks = building_blocks.split(":")
-    platform_tech_file = os.path.join(".", "platforms", pdk, scl, "tech.yml")
+    source_root = Path(__file__).resolve().parents[4]
+    platform_tech_file = os.path.join(source_root, "platforms", pdk, scl, "tech.yml")
     if not os.path.isfile(platform_tech_file):
         eprint("Platform %s not found." % pdk)
         exit(os.EX_NOINPUT)
 
-    blocks_config_file = os.path.join(".", "models", blocks, "config.yml")
+    blocks_config_file = os.path.join(source_root, "models", blocks, "config.yml")
     blocks_config = yaml.safe_load(open(blocks_config_file))
 
     register_file = blocks_config.get("register_file") or False
@@ -315,6 +353,7 @@ def cli(
         balance_mux_rows,
         word_rows,
         receiver_diode_map,
+        prefer_fill,
     )
 
     if represent is not None:
