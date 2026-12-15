@@ -27,6 +27,30 @@ Set `PDK_ROOT` to the IHP-Open-PDK checkout at `c4b8b4e5e7a05f375cca3815d51b3a37
 
 The archive digests are also recorded in the [source repository](./SHA256SUMS).
 
+## Comparison with IHP SRAM
+
+At 256 × 32 (1 KiB), the pinned IHP Open PDK ships two hard SRAMs, `RM_IHPSG13_1P_256x32_c2_bm_bist` and `RM_IHPSG13_2P_256x32_c2_bm_bist`. Both have bit-write masks and BIST. The two-port SRAM supports writes on either of two independent clocks. DFFRAM uses four byte-write enables, one clock and an optional second read-only port. The IHP catalog has no exact 128 × 32 master. [Foundry LEF catalog](https://github.com/IHP-GmbH/IHP-Open-PDK/tree/c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c/ihp-sg13g2/libs.ref/sg13g2_sram/lef) · [Single-port specification](https://github.com/IHP-GmbH/IHP-Open-PDK/blob/c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c/ihp-sg13g2/libs.ref/sg13g2_sram/doc/RM_IHPSG13_1P_256x32_c2_bm_bist.txt) · [Two-port specification](https://github.com/IHP-GmbH/IHP-Open-PDK/blob/c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c/ihp-sg13g2/libs.ref/sg13g2_sram/doc/RM_IHPSG13_2P_256x32_c2_bm_bist.txt)
+
+| 256 × 32 hard macro | LEF width × height (µm) | Footprint (mm²) | Stored bits/mm² | TT clock to data on port 0/A (ns) | TT clock to data on port 1/B (ns) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| DFFRAM 1RW | 1,023.84 × 771.12 | 0.789504 | 10,376 | 2.3636 | — |
+| IHP SRAM 1P | 416.64 × 118.78 | 0.049488 | 165,533 | 3.0764 | — |
+| DFFRAM 1RW1R | 1,997.76 × 786.24 | 1.570719 | 5,215 | 2.6431 | 3.7538 |
+| IHP SRAM 2P | 702.83 × 136.97 | 0.096267 | 85,097 | 3.0697 | 3.0697 |
+
+Footprint is the complete placement area from `SIZE` in each delivered LEF. Density is 8,192 stored bits divided by that area. The 1P and 2P SRAMs are **15.95× and 16.32× denser** than the corresponding DFFRAMs. Both foundry GDS files have geometry extending 0.225 µm below the LEF boundary. [Released DFFRAM views](https://github.com/AUCOHL/DFFRAM/releases/tag/ihp-sg13g2-x32-v1) · [Foundry GDS](https://github.com/IHP-GmbH/IHP-Open-PDK/tree/c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c/ihp-sg13g2/libs.ref/sg13g2_sram/gds)
+
+The timing columns give the worst rising-clock-to-data delay over all 32 bits and either output transition on each read port. OpenSTA 3.1.0 read the distributed typical Liberty views at 1.20 V and 25 °C. The test connects each macro output directly to a 10 fF load, sets a 40 ps clock transition and uses functional read mode with BIST disabled. Both libraries use 50% delay thresholds. Their slew thresholds are 20–80% for DFFRAM and 30–70% for IHP SRAM. The DFFRAM output arcs depend on load alone. The foundry tables depend on clock slew and load. These read delays exclude input setup and internal cycle limits. A full-cycle frequency and matched workload power comparison remains open. The DFFRAM power estimates below use default activity on the extracted circuit. [Foundry Liberty](https://github.com/IHP-GmbH/IHP-Open-PDK/tree/c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c/ihp-sg13g2/libs.ref/sg13g2_sram/lib) · [Read-mode connections](./read_delay_256.v) · [Timing constraints](./read_delay_256.tcl)
+
+To reproduce, unpack both 256 × 32 DFFRAM archives under `views/` and use the pinned PDK checkout from the build instructions. Run from the DFFRAM repository root.
+
+```sh
+git -C "$PDK_ROOT" sparse-checkout add ihp-sg13g2/libs.ref/sg13g2_sram
+export IHP_SRAM="$PDK_ROOT/ihp-sg13g2/libs.ref/sg13g2_sram"
+export DFFRAM_VIEWS="$PWD/views"
+sta -no_init -exit benchmarks/ihp/read_delay_256.tcl
+```
+
 ## Build and verify
 
 Use LibreLane 3.0.17 and its matching IHP PDK revision. Run these commands from the DFFRAM checkout. The project's SKY130/GF180 environment uses LibreLane 2.
@@ -53,7 +77,7 @@ On the first 128 × 32 1RW latch layout, one mux input reached 528.59 / 200 = 2.
 
 ## Post-layout results
 
-These latch macros use ordered boundary pins, four routing threads and one jumper repair pass. Slack is the worst over three extracted nominal-RC corners at a 16.5 ns clock period (fast, typical and slow silicon). The OpenROAD antenna ratio is the maximum reported rule value divided by its own limit, including receivers that pass. To inspect it, open `products/<top>/odb/<top>.odb` with OpenROAD’s `read_db`, then run `check_antennas -verbose -report_file antenna-full.rpt`.
+These latch macros use ordered boundary pins, four routing threads and one jumper repair pass. Die area uses the released LEF outline. Slack is the worst over three extracted nominal-RC corners at a 16.5 ns clock period (fast, typical and slow silicon). The OpenROAD antenna ratio is the maximum reported rule value divided by its own limit, including receivers that pass. To inspect it, open `products/<top>/odb/<top>.odb` with OpenROAD’s `read_db`, then run `check_antennas -verbose -report_file antenna-full.rpt`.
 
 OpenSTA estimates power at typical silicon, 1.20 V and 25 °C using extracted parasitics and default switching activity. The power estimate includes internal, switching and leakage power.
 
@@ -62,7 +86,7 @@ OpenSTA estimates power at typical silicon, 1.20 V and 25 °C using extracted pa
 | 128 × 32 | 1RW | 389,858 | +2.457 | +1.757 | 3.941 |
 | 128 × 32 | 1RW1R | 770,532 | +2.286 | +1.542 | 5.733 |
 | 256 × 32 | 1RW | 789,504 | +2.023 | +1.600 | 7.881 |
-| 256 × 32 | 1RW1R | 1,570,720 | +1.923 | +1.113 | 11.417 |
+| 256 × 32 | 1RW1R | 1,570,719 | +1.923 | +1.113 | 11.417 |
 
 | Words × bits | Ports | Detailed-route DRC | Antenna nets / pins over nominal | Nets above 2× | Peak ratio | Routed gate test |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
@@ -100,3 +124,5 @@ siPath imported the four released layouts and counted their physical storage cel
 | 256 × 32 1RW1R | 8,192 | +1.877 | +1.156 | 4 / 16 / 258 |
 
 For each macro, a separate RTL parent completed synthesis, floorplanning, placement and power-grid generation. OpenROAD connected both macro supply pins with zero special-net shorts. A second set of RTL parents with registered macro outputs reached detailed routing with zero violations and zero unrouted nets in all four cases. A fresh 128 × 32 1RW build through the plugin reproduced the released DEF and gate netlist byte for byte. OpenSTA read every released SDF against its matching gate netlist and foundry Liberty. All interconnect arcs and timing checks annotated at all three corners. Cell-delay annotation is partial. The per-corner counts are in each archive. [Plugin integration](https://github.com/shalan/sipath/pull/248) · [Producer CI on the released source](https://github.com/AUCOHL/DFFRAM/actions/runs/49400838461)
+
+Independent Magic extraction from the four published macro GDS files and four routed parent GDS files also passed transistor-level Netgen LVS against the delivered CDL and foundry device netlists. All eight comparisons matched with zero unmatched devices or nets and zero reported property discrepancies. A separate KLayout device-LVS run on each parent reached its two-hour limit without a verdict. A rebuild at the release tag passed all four native routing and simulation jobs. [Device-level LVS reports and reproduction](https://github.com/AUCOHL/DFFRAM/releases/download/ihp-sg13g2-x32-v1/ihp-sg13g2-x32-v1-device-lvs.zip) · [Routed parent RTL, YAML and cell-level LVS](https://github.com/AUCOHL/DFFRAM/releases/download/ihp-sg13g2-x32-v1/ihp-sg13g2-x32-v1-parent-checks.zip) · [Release-tag CI](https://github.com/AUCOHL/DFFRAM/actions/runs/49485881740)
