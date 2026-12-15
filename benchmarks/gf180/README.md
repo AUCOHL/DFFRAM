@@ -31,7 +31,7 @@ done
 
 To simulate a flattened gate netlist, use the same `PDK`, `SCL`, `WORDS` and `VARIANT` with the `gate-level` target and set `GATE_NETLIST` to the absolute netlist path. The SKY130 banked read-driver layout and receiver-diode map are specific to SKY130 HD.
 
-The siPath DFFRAM plugin currently accepts `sky130A` and `sky130B` with `sky130_fd_sc_hd`. The GF180 runs here use DFFRAM and LibreLane directly. [siPath plugin PDK checks](https://github.com/shalan/sipath/blob/1f2e9a6661042d12c65b5151de8be3912e91c038/plugins/dffram/sipath_dffram/import_run.py)
+The GF180 runs here use DFFRAM and LibreLane directly. The siPath DFFRAM plugin supports SKY130 HD and native IHP SG13G2. [siPath plugin platforms](https://github.com/shalan/sipath/tree/main/plugins/dffram)
 
 ### Physical build
 

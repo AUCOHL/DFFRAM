@@ -14,6 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import datetime
+import re
 import subprocess
 from gh import gh
 
@@ -23,22 +24,25 @@ print("Getting latest release index…")
 
 print("Getting the latest tag…")
 
-latest_tag = None
-latest_tag_commit = None
-commits_with_tags = gh.dffram.tags
-tags = [tag for _, tag in commits_with_tags]
-for tag in commits_with_tags:
-    commit, name = tag
-    latest_tag = name
-    latest_tag_commit = commit
-
-commit_count = int(
-    subprocess.check_output(
-        ["git", "rev-list", "--count", "%s..%s" % (latest_tag_commit, "HEAD")]
+# The dated SKY130 series has its own release history. A separately published
+# IHP macro bundle may tag the same commit before the SKY130 build finishes.
+dated_tags = [
+    (commit, name.removesuffix("^{}"))
+    for commit, name in gh.dffram.tags
+    if re.fullmatch(r"\d{4}\.\d{2}\.\d{2}(?:r\d+)?", name.removesuffix("^{}"))
+]
+tags = {name for _, name in dated_tags}
+already_released = (
+    dated_tags
+    and int(
+        subprocess.check_output(
+            ["git", "rev-list", "--count", f"{dated_tags[-1][0]}..HEAD"]
+        )
     )
+    == 0
 )
 
-if commit_count == 0:
+if already_released:
     print("No new commits. A tag will not be created.")
 else:
     now = datetime.datetime.now()
