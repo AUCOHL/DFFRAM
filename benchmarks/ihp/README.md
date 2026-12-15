@@ -4,7 +4,7 @@ DFFRAM maps its word decoders, byte write gates, storage, tristate read buses, o
 
 ## Download a macro
 
-The experimental SG13G2 release contains four latch-based hard macros. Each archive unpacks into its own directory and includes its siPath `macro.yaml`, GDS, LEF, DEF, OpenDB, gate and powered gate netlists, SDC, nominal SPEF, three Liberty and three SDF views, extracted SPICE and parent LVS CDL. Each bundle also carries a verification record, the standalone foundry DRC results and per-file SHA-256 checksums. [Versioned release and archive checksums](https://github.com/AUCOHL/DFFRAM/releases/tag/ihp-sg13g2-x32-v1)
+The experimental SG13G2 release contains four latch-based hard macros. Each archive unpacks into its own directory and includes its siPath `macro.yaml`, GDS, LEF, DEF, OpenDB, gate and powered gate netlists, SDC, nominal SPEF, three Liberty and three SDF views, extracted SPICE and parent LVS CDL. Each bundle also carries a verification record, the standalone foundry DRC results and per-file SHA-256 checksums. [Versioned release and downloads](https://github.com/AUCOHL/DFFRAM/releases/tag/ihp-sg13g2-x32-v1)
 
 | Words × bits | Capacity | 1RW | 1RW1R |
 | --- | --- | --- | --- |
@@ -24,6 +24,8 @@ tar -xzf "views/$bundle.tar.gz" -C views
 ```
 
 Set `PDK_ROOT` to the IHP-Open-PDK checkout at `c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c` used in the build instructions below. Select `pdk: ihp-sg13g2-dffram` in siPath. Instantiate the master listed in the table and bind the instance to the unpacked directory. Its vertical `VPWR` and `VGND` pins lie on TopMetal1. The four test parents used `grid_connects: [[TopMetal1, TopMetal2]]`. Each manifest records the outstanding signoff checks, so parent integration uses `allow_failed_signoff: true` on the instance. [siPath plugin and parent example](https://github.com/shalan/sipath/tree/main/plugins/dffram#ihp-sg13g2)
+
+The archive digests are also recorded in the [source repository](./SHA256SUMS).
 
 ## Build and verify
 
@@ -51,7 +53,7 @@ On the first 128 × 32 1RW latch layout, one mux input reached 528.59 / 200 = 2.
 
 ## Post-layout results
 
-These latch macros use ordered boundary pins, four routing threads and one jumper repair pass. Slack is the worst over three extracted nominal-RC corners at a 16.5 ns clock period (fast, typical and slow silicon). The antenna ratio is the maximum reported rule value divided by its own limit, including receivers that pass. To inspect it, open `products/<top>/odb/<top>.odb` with OpenROAD’s `read_db`, then run `check_antennas -verbose -report_file antenna-full.rpt`.
+These latch macros use ordered boundary pins, four routing threads and one jumper repair pass. Slack is the worst over three extracted nominal-RC corners at a 16.5 ns clock period (fast, typical and slow silicon). The OpenROAD antenna ratio is the maximum reported rule value divided by its own limit, including receivers that pass. To inspect it, open `products/<top>/odb/<top>.odb` with OpenROAD’s `read_db`, then run `check_antennas -verbose -report_file antenna-full.rpt`.
 
 OpenSTA estimates power at typical silicon, 1.20 V and 25 °C using extracted parasitics and default switching activity. The power estimate includes internal, switching and leakage power.
 
@@ -75,6 +77,17 @@ CI builds all four latch macros, simulates their routed netlists and independent
 
 All four initial bit-aligned GDS layouts passed Magic DRC, stream-out XOR and Netgen LVS. The independent IHP KLayout deck, including antenna and density, reported **23 markers on 11 metal-fill and density rules** on the 128 × 32 1RW standalone GDS both before and after the select-diode change. Sixteen are 800 × 800 µm coverage-window markers (four each on Metal2–Metal5). Seven are global density markers on Metal1–Metal5 and TopMetal1–TopMetal2. The IHP metal-fill scripts operate inside the chip edge seal. Check density and fill again in the assembled parent. [Initial GDS verification](https://github.com/AUCOHL/DFFRAM/pull/214) · [Updated layout verification](https://github.com/AUCOHL/DFFRAM/pull/217) · [IHP DRC deck](https://github.com/IHP-GmbH/IHP-Open-PDK/tree/c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c/ihp-sg13g2/libs.tech/klayout/tech/drc) · [Metal fill recipe](https://github.com/IHP-GmbH/IHP-Open-PDK/blob/c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c/ihp-sg13g2/libs.tech/klayout/tech/macros/sg13g2_filler_Metal.lym)
 
+The foundry's full standalone KLayout deck was also run on each **distributed GDS**, with antenna and density enabled and recommended rules excluded. The downloadable archives include each marker database as `verification/foundry-drc.lyrdb`.
+
+| Layout | Total KLayout markers | Fill and density | Antenna |
+| --- | ---: | ---: | ---: |
+| 128 × 32 1RW | 23 | 23 | 0 |
+| 128 × 32 1RW1R | 35 | 35 | 0 |
+| 256 × 32 1RW | 87 | 31 | 56 |
+| 256 × 32 1RW1R | 53 | 53 | 0 |
+
+The 56 antenna markers in the 1 KiB single-port GDS span five cumulative `Ant.b` layer checks. The largest measured ratio was 266.942 against a limit of 200, or **1.335×**. KLayout reports shapes at fabrication layers, while OpenROAD reports receiving pins on nets. The full GDS deck and the independently reopened routing database each reported zero antenna ratios above 2×. Standalone fill and density findings remain on all four macros.
+
 ## siPath integration checks
 
 siPath imported the four released layouts and counted their physical storage cells. The timing below is the worst slack over the three siPath process corners at 16.5 ns, using siPath's own extraction. Its electrical checks and nominal antenna results are recorded in the manifests.
@@ -86,4 +99,4 @@ siPath imported the four released layouts and counted their physical storage cel
 | 256 × 32 1RW | 8,192 | +2.009 | +1.620 | 0 / 0 / 258 |
 | 256 × 32 1RW1R | 8,192 | +1.877 | +1.156 | 4 / 16 / 258 |
 
-For each macro, a separate RTL parent completed synthesis, floorplanning, placement and power-grid generation. OpenROAD connected both macro supply pins with zero special-net shorts. A fresh 128 × 32 1RW build through the plugin reproduced the released DEF and gate netlist byte for byte. OpenSTA read every released SDF against its matching gate netlist and foundry Liberty. All interconnect arcs and timing checks annotated at all three corners. Cell-delay annotation is partial. The per-corner counts are in each archive. [Plugin integration](https://github.com/shalan/sipath/pull/248) · [Producer CI on the released source](https://github.com/AUCOHL/DFFRAM/actions/runs/49400838461)
+For each macro, a separate RTL parent completed synthesis, floorplanning, placement and power-grid generation. OpenROAD connected both macro supply pins with zero special-net shorts. A second set of RTL parents with registered macro outputs reached detailed routing with zero violations and zero unrouted nets in all four cases. A fresh 128 × 32 1RW build through the plugin reproduced the released DEF and gate netlist byte for byte. OpenSTA read every released SDF against its matching gate netlist and foundry Liberty. All interconnect arcs and timing checks annotated at all three corners. Cell-delay annotation is partial. The per-corner counts are in each archive. [Plugin integration](https://github.com/shalan/sipath/pull/248) · [Producer CI on the released source](https://github.com/AUCOHL/DFFRAM/actions/runs/49400838461)
