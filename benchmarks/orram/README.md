@@ -1,5 +1,7 @@
 # DFFRAM and ORRAM on SKY130
 
+See [local read trees](./local-read/README.md) for the signoff-clean SKY130 HD 1RW1R layouts, downloadable views and nine-corner comparisons. The measurements below cover the earlier circuits.
+
 For **1RW1R with 32-bit words**, the original embedded 128 × 32 and 256 × 32 DFFRAMs
 completed detailed routing through met4 with zero violations. Both routed
 netlists passed the dual-read tests. At 1 KiB the DFFRAM used 16.2% less die

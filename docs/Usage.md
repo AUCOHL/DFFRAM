@@ -138,7 +138,36 @@ make -C verification gate-level WORDS=8 PDK_ROOT="$PDK_ROOT" \
     GATE_NETLIST="$PWD/products/RAM8/nl/RAM8.nl.v"
 ```
 
-For a SKY130 HD 1RW1R macro, `--banked-dual-read` enables 32-word read
+### SKY130 HD 1RW1R read trees
+
+For a 128 × 32 or 256 × 32 SKY130 HD 1RW1R latch RAM, use
+`--local-dual-read`. Each eight-word slice has two independent read
+trees. The compiler selects the placement, uses wirelength-based pins
+and places receiver diodes. This option works with the standard four
+byte enables. Use the generated LEF for pin positions.
+
+```sh
+words=128  # or 256
+./dffram.py --manual-pdk --pdk-root "$PDK_ROOT" -p sky130A -s sky130_fd_sc_hd \
+    -v 1RW1R --latch --local-dual-read --to OpenROAD.GeneratePDN --skip OpenROAD.STAPrePNR \
+    -c RT_MAX_LAYER=met5 -c GRT_ADJUSTMENT=0 "${words}x32"
+make -C verification rtl-x32 WORDS="$words" VARIANT=1RW1R LOCAL_DUAL_READ=1
+make -C verification gate-level WORDS="$words" VARIANT=1RW1R LOCAL_DUAL_READ=1 \
+    GATE_NETLIST="$PWD/products/RAM${words}_1RW1R/nl/RAM${words}_1RW1R.nl.v"
+```
+
+Set `PDK_ROOT` to the directory containing `sky130A` for the tests.
+The commands above stop after power grid generation. Continue with the
+[matched routing, signoff and PPA flow](../benchmarks/orram/local-read/README.md)
+to reproduce the benchmark. That flow caps signal and clock routing at met4.
+The [verified hard macros](../benchmarks/orram/local-read/README.md#use-the-published-views)
+include final wire repairs and a siPath `macro.yaml`. Check a new route
+independently before using it in a parent.
+The Python equivalent of the circuit option is `build_ram("128x32",
+variant="1RW1R", local_dual_read=True)`.
+An explicit `--receiver-diode-map` replaces the automatic receiver list.
+
+For other SKY130 HD 1RW1R experiments, `--banked-dual-read` enables 32-word read
 banks, gated writes, compact read drivers and bit-column placement. Each
 eight-word slice has a row for shared controls between its two groups
 of four words. Use `BANKED_DUAL_READ=1` to select the same RTL in the
@@ -149,7 +178,7 @@ dual-port verification target.
 make -C verification rtl-x32 WORDS=128 VARIANT=1RW1R BANKED_DUAL_READ=1 PDK_ROOT="$PDK_ROOT"
 ```
 
-The dual-port benchmark includes both routed netlists, nine-corner
+The earlier banked benchmark includes both routed netlists, nine-corner
 extracted timing, workload power and physical checks. For a siPath
 embedded child, use `sipath-dffram build` with `--variant 1RW1R
 --banked-dual-read`. The plugin reserves met5 for the parent.
@@ -159,7 +188,7 @@ Use `-c KEY=VALUE` to override a LibreLane flow setting. For example,
 `-c DRT_THREADS=4` runs detailed routing with four threads. You can repeat
 `-c` to set additional variables.
 
-The two published SKY130 HD 1RW1R layouts place the read outputs on the north edge, in increasing physical x order from `Do0[0]` through `Do0[31]`, then `Do1[0]` through `Do1[31]`. For a parent that needs a different order, copy the [RAM pin-order file](../models/ram/pin_order.cfg), list the desired pins or bus expressions under each edge, and build with `-c FP_PIN_ORDER_CFG=/absolute/path/to/pin_order.cfg`. An explicit sequence such as `Do0\[0\]`, `Do1\[0\]`, `Do0\[1\]`, `Do1\[1\]` on successive lines interleaves the two ports.
+The earlier banked SKY130 HD 1RW1R layouts place the read outputs on the north edge, in increasing physical x order from `Do0[0]` through `Do0[31]`, then `Do1[0]` through `Do1[31]`. For a parent that needs a different order, copy the [RAM pin-order file](../models/ram/pin_order.cfg), list the desired pins or bus expressions under each edge, and build with `-c FP_PIN_ORDER_CFG=/absolute/path/to/pin_order.cfg`. An explicit sequence such as `Do0\[0\]`, `Do1\[0\]`, `Do0\[1\]`, `Do1\[1\]` on successive lines interleaves the two ports.
 
 `--min-height <µm>` increases the die height and centers the existing core in the additional vertical halo. For a small macro in a parent power grid, check the macro's exported supply pin shapes against the parent strap pitch and offset. Increasing the halo alone does not extend the internal power grid.
 
@@ -170,7 +199,7 @@ For a full list of options, please invoke:
 
 ### Pin placement and detailed-route antenna feedback
 
-`--pin-placement wirelength` lets OpenROAD assign the macro ports to legal boundary tracks after PlaceRAM has placed the cells. Ports may change side and order. Use the generated LEF when integrating the macro. The default `ordered` mode follows the model's `pin_order.cfg`.
+`--pin-placement wirelength` lets OpenROAD assign the macro ports to legal boundary tracks after PlaceRAM has placed the cells. Ports may change side and order. Use the generated LEF when integrating the macro. The `ordered` mode follows the model's `pin_order.cfg`. It is the default for the banked read path.
 
 For SKY130 HD, `--antenna-feedback 2` checks the detailed wires and writes the bank-control inputs whose measured antenna ratio exceeds twice the foundry limit. Use two run tags to compare the original route with a new placement. This example builds a 128 × 32 RAM with a read/write port and an independent read port.
 

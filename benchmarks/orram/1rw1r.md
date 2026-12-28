@@ -1,5 +1,7 @@
 # SKY130 HD 1RW1R benchmarks with 32-bit words
 
+See [local read trees](./local-read/README.md) for the signoff-clean SKY130 HD 1RW1R layouts, downloadable views and nine-corner comparisons. The measurements below cover the earlier circuits.
+
 Updated 12 December 2026. These are post-layout measurements of 512-byte
 (128 × 32) and 1 KiB (256 × 32) macros. Both DFFRAM ports return the
 word sampled on the rising edge. Each port has an independent enable

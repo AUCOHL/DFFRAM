@@ -8,6 +8,8 @@ if [ "$#" -ne 4 ]; then
 fi
 repo=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 words=$1
+read_style=--banked-dual-read
+if [ "${LOCAL_DUAL_READ:-0}" = 1 ]; then read_style=--local-dual-read; fi
 top=RAM${words}_1RW1R
 route=$(CDPATH= cd -- "$2" && pwd)
 pdn=$3
@@ -68,6 +70,6 @@ state = {
 Path("state.json").write_text(json.dumps(state))
 PY
 python3 "$repo/dffram.py" --manual-pdk --pdk-root "$PDK_ROOT" -p sky130A \
-    -s sky130_fd_sc_hd -v 1RW1R --latch --banked-dual-read \
+    -s sky130_fd_sc_hd -v 1RW1R --latch "$read_style" \
     --from Magic.StreamOut --with-initial-state "$PWD/state.json" --run-tag signoff \
     -c RT_MAX_LAYER=met5 -c GRT_ADJUSTMENT=0 "${words}x32"

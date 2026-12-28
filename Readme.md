@@ -10,6 +10,10 @@ The compiler targets SKY130A and SKY130B with the high-density library, and has 
 
 ### SKY130 HD
 
+The [128 × 32 local read-tree macro](./benchmarks/orram/local-read/README.md) passed siPath child signoff, including all nine extracted timing corners and zero slew, capacitance, fanout or nominal antenna violations. At TT it measures **166,615 µm², 8.976 ns and 2.472 mW**. Against registered ORRAM it saves 10.1% area, shortens the setup-limited period by 24.4% and uses 42.0% less estimated workload power. RTL and both placed and routed gates passed all 16 byte masks at every address. [Download 512 B with siPath views](./benchmarks/orram/local-read/RAM128_1RW1R-views.tar.xz?raw=1) · [Compare all corners](./benchmarks/orram/local-read/corners.csv)
+
+#### Earlier banked layouts
+
 The **128 × 32 (512 B)** and **256 × 32 (1 KiB)** SKY130 HD DFFRAMs each have a read/write port and an independent read port (1RW1R). Both ports have registered outputs and their own enables. Both routed macros have **zero detailed-routing and nominal antenna violations**. siPath still reports slew, capacitance and fanout violations on both.
 
 | Words × bits | SKY130 1RW1R macro | Layout area (µm²) | Bits/mm² | TT setup-limited period (ns) | Workload power estimate (mW) | Peak antenna ratio / limit |

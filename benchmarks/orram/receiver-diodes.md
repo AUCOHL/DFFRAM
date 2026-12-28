@@ -1,5 +1,7 @@
 # Receiver antenna diodes on SKY130 HD 1RW1R RAMs
 
+See [local read trees](./local-read/README.md) for the signoff-clean SKY130 HD 1RW1R layouts, downloadable views and nine-corner comparisons. The measurements below cover the earlier circuits.
+
 These experiments use banked latch macros with 32-bit words, byte write enables and two independently enabled registered reads. The 128-word macro holds 512 bytes and the 256-word macro holds 1 KiB. The antenna multiple is the gate's measured ratio divided by the applicable SKY130 limit on that layer. A multiple above 1 is a foundry-rule violation. The acceptance ceiling for this comparison is 2.00×, inclusive. Counts use the full precision in the OpenROAD report. [SKY130 antenna rules](https://skywater-pdk.readthedocs.io/en/main/rules/antenna.html)
 
 ## Measured results
