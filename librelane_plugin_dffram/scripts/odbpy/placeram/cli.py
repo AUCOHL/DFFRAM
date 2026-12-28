@@ -37,6 +37,7 @@ from .row import Row
 from .util import eprint
 from .reg_data import DFFRF
 from .word_rows import WordRows
+from .local_read import LocalRead
 
 
 class Placer:
@@ -193,6 +194,8 @@ class Placer:
         ]
         if register_file:
             self.hierarchy = DFFRF(logic_instances)
+        elif word_rows == "local":
+            self.hierarchy = LocalRead(logic_instances, word_count, receiver_diode_map)
         elif word_rows:
             self.hierarchy = WordRows(
                 logic_instances, word_count, word_rows, receiver_diode_map
@@ -308,7 +311,8 @@ def check_readable(file):
 @click.option("--pack-control-columns", is_flag=True)
 @click.option("--balance-mux-rows", is_flag=True)
 @click.option(
-    "--word-rows", type=click.Choice(["edge", "byte", "paired", "columns", "folded"])
+    "--word-rows",
+    type=click.Choice(["edge", "byte", "paired", "columns", "folded", "local"]),
 )
 @click.option("--receiver-diode-map", type=click.Path(exists=True, dir_okay=False))
 @click.option(

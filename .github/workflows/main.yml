@@ -204,6 +204,21 @@ jobs:
             ([keys[] | select(startswith("timing__setup__ws__corner:"))] | length) == 9' \
             "products/$top/metrics.json"
           WORDS=32 GATE_NETLIST="$PWD/products/$top/nl/$top.nl.v" bash verification/check_x64_timing.sh
+      - name: Verify local 1RW1R read trees and automatic receiver diodes
+        if: (matrix.count == '128' || matrix.count == '256') && matrix.width == '32' && matrix.variant == 'DEFAULT'
+        env:
+          WORDS: ${{ matrix.count }}
+        run: |
+          export PDK_ROOT="$(jq -er .PDK_ROOT build/*/RAM"$WORDS"/runs/*/resolved.json)"
+          make -C verification rtl-x32 VARIANT=1RW1R LOCAL_DUAL_READ=1
+          nix develop --command ./dffram.py "${WORDS}x32" --manual-pdk --pdk-root "$PDK_ROOT" \
+            -p sky130A -s sky130_fd_sc_hd -v 1RW1R --latch --local-dual-read \
+            --to OpenROAD.GeneratePDN --skip OpenROAD.STAPrePNR --run-tag local-dual-read \
+            -c RT_MAX_LAYER=met5 -c GRT_ADJUSTMENT=0
+          dual="RAM${WORDS}_1RW1R"
+          netlist="$PWD/products/$dual/nl/$dual.nl.v"
+          grep -q 'sky130_fd_sc_hd__diode_2 DFFRAM_ANTENNA_' "$netlist"
+          make -C verification gate-level VARIANT=1RW1R LOCAL_DUAL_READ=1 GATE_NETLIST="$netlist"
       - name: Verify receiver-directed diode placement and gates
         if: matrix.count == '128' && matrix.width == '32' && matrix.variant == 'DEFAULT'
         run: |

@@ -10,6 +10,7 @@ USE_LATCH ?= 1
 MASK_PASSES ?= 16
 VARIANT ?= DEFAULT
 BANKED_DUAL_READ ?= 0
+LOCAL_DUAL_READ ?= 0
 GATE_NETLIST ?= $(ROUTED_NETLIST)
 CELL_MODELS = $(PDK_ROOT)/$(PDK)/libs.ref/$(SCL)/verilog
 ifeq ($(VARIANT),1RW1R)
@@ -17,6 +18,20 @@ X32_TOP = RAM$(WORDS)_1RW1R
 X32_BENCHES = dual_port_reads
 ifeq ($(BANKED_DUAL_READ),1)
 X32_RTL_FLAGS = -DDFFRAM_COMPACT_READ -DDFFRAM_BANKED_DUAL_READ
+endif
+ifeq ($(LOCAL_DUAL_READ),1)
+ifeq ($(filter sky130A sky130B,$(PDK)),)
+$(error LOCAL_DUAL_READ requires a SKY130 PDK)
+endif
+ifneq ($(SCL)/$(USE_LATCH)/$(BANKED_DUAL_READ),sky130_fd_sc_hd/1/0)
+$(error LOCAL_DUAL_READ requires SKY130 HD latches without BANKED_DUAL_READ)
+endif
+ifeq ($(filter 128 256,$(WORDS)),)
+$(error LOCAL_DUAL_READ requires WORDS=128 or 256)
+endif
+X32_RTL_FLAGS += -DDFFRAM_LOCAL_DUAL_READ
+X32_TEST_ARGS = +all_masks
+X32_LOCAL_SOURCE = ../platforms/$(PDK)/sky130_fd_sc_hd/local_dual_read.v
 endif
 ifeq ($(PDK)/$(SCL)/$(WORDS)/$(USE_LATCH),ihp-sg13g2/sg13g2_stdcell/256/1)
 X32_RTL_FLAGS += -DDFFRAM_IHP_BANK_CONTROL_DIODES
@@ -82,7 +97,7 @@ read-interface:
 
 .PHONY: rtl-x32 gate-level
 rtl-x32: DUT_FLAGS = $(X32_RTL_FLAGS)
-rtl-x32: DUT_SOURCES = "$(DEFINITIONS_FILE)" ../models/ram/model.v
+rtl-x32: DUT_SOURCES = "$(DEFINITIONS_FILE)" ../models/ram/model.v $(X32_LOCAL_SOURCE)
 gate-level: DUT_FLAGS = -DDFFRAM_GATE_LEVEL
 gate-level: DUT_SOURCES = "$(GATE_NETLIST)"
 rtl-x32 gate-level:
@@ -109,7 +124,7 @@ rtl-x32 gate-level:
 	        -DDFFRAM_TEST_RAM=$(X32_TOP) "-P$$bench.WORDS=$(WORDS)" \
 	        "-P$$bench.USE_LATCH=$(USE_LATCH)" $$mask_param -o "$$image" \
 	        "$$@" "tests/$$bench.v" $(DUT_SOURCES); \
-	    vvp "$$image"; \
+	    vvp "$$image" $(X32_TEST_ARGS); \
 	done
 
 .PHONY: gf180-foundry-x32
@@ -139,6 +154,7 @@ help:
 	@echo  'rtl-x32         - Check x32 RTL with WORDS, USE_LATCH, PDK, SCL and PDK_ROOT'
 	@echo  'gate-level      - Simulate x32 gates with WORDS, GATE_NETLIST, PDK, SCL and PDK_ROOT'
 	@echo  '                  Set VARIANT=1RW1R to check simultaneous reads on the dual-port macro'
+	@echo  '                  Add LOCAL_DUAL_READ=1 for the SKY130 128/256-word latch read trees'
 	@echo  'gf180-foundry-x32 - Check foundry SRAM at WORDS=128, 256 or 1024 with PDK_ROOT'
 	@echo  'clean           - Remove generated files'
 	@echo  ''

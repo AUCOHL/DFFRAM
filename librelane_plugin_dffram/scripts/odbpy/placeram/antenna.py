@@ -49,10 +49,13 @@ def read_receivers(filename, cells, diode_master):
     return receivers
 
 
-def receiver_diodes(controls, filename):
-    cells = {logical(cell.getName()): cell for cell in controls}
+def receiver_diodes(controls, filename, *, automatic=None):
     diode_master = "sky130_fd_sc_hd__diode_2"
-    receivers = read_receivers(filename, cells, diode_master)
+    if filename:
+        cells = {logical(cell.getName()): cell for cell in controls}
+        receivers = read_receivers(filename, cells, diode_master)
+    else:
+        receivers = automatic(controls) if automatic else []
     if not receivers:
         return {}, set()
     existing = {

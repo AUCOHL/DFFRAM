@@ -19,7 +19,7 @@ module dual_port_reads #(parameter USE_LATCH = 1, parameter WORDS = 32);
     reg [31:0] din = 0;
     wire [31:0] do0, do1;
     reg [31:0] reference [0:WORDS-1];
-    integer i;
+    integer i, mask_index;
 
     always #50 clk = ~clk;
     `DFFRAM_TEST_RAM
@@ -62,6 +62,16 @@ module dual_port_reads #(parameter USE_LATCH = 1, parameter WORDS = 32);
             cycle(i, i, 0, 1, 4'hf, ~reference[i]);
             cycle(i, i, 1, 0, 0, 0);
             cycle(i, i, 0, 0, 0, 0);
+        end
+        if ($test$plusargs("all_masks")) begin
+            // Toggle every selected byte. The other port reads a different
+            // address during the write, then both ports check the new word.
+            for (mask_index = 0; mask_index < 16; mask_index = mask_index+1)
+                for (i = 0; i < WORDS; i = i+1) begin
+                    cycle(i, ~i, 1, 1, mask_index[3:0], ~reference[i]);
+                    cycle(i, i, 1, 1, 0, 0);
+                end
+            $display("Checked all 16 byte masks at %0d addresses", WORDS);
         end
         for (i = 0; i < ADDR_BITS; i = i+1) begin
             cycle(0, 0, 1, 0, 4'hf, 32'h12345678);
