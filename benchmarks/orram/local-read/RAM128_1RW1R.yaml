@@ -1,0 +1,47 @@
+name: RAM128_1RW1R
+top: RAM128_1RW1R
+mode: macro
+pdk: sky130A
+plugins:
+- sipath_dffram
+layout: ram.odb
+netlist: ram.v
+sdc: ram.sdc
+die:
+- 0.0
+- 0.0
+- 378.12
+- 440.64
+max_route_layer: met4
+supply_names:
+  VDD: VPWR
+  VSS: VGND
+flow:
+- step: dffram_density
+- step: extract
+- step: signoff
+  variants:
+  - checks:
+    - drc
+    - density
+    - lvs
+    - lvs_netgen
+    - antenna
+    - setup
+    - hold
+    - drv
+    - annotation
+    - unconstrained
+    - harness
+    require:
+    - drc
+    - density
+    - lvs
+    - lvs_netgen
+    - antenna
+    - setup
+    - hold
+    - drv
+    - annotation
+    - unconstrained
+    - harness

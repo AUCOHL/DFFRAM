@@ -486,6 +486,11 @@ module RAM128_1RW1R #( parameter    USE_LATCH=1,
     
 );
 
+`ifdef DFFRAM_LOCAL_DUAL_READ
+    DFFRAM_LOCAL_1RW1R #(.WORDS(128)) ARRAY (
+        .CLK(CLK), .WE0(WE0), .EN0(EN0), .EN1(EN1),
+        .A0(A0), .A1(A1), .Di0(Di0), .Do0(Do0), .Do1(Do1));
+`else
     wire                     CLK_buf;
     wire [WSIZE-1:0]         WE0_buf;
     wire                     EN0_buf;
@@ -559,6 +564,7 @@ module RAM128_1RW1R #( parameter    USE_LATCH=1,
     // Output MUXs
     MUX4x1 #(.WIDTH(WSIZE*8)) Do0MUX ( .CLK(CLK_buf), .A0(Do0_pre[0]), .A1(Do0_pre[1]), .A2(Do0_pre[2]), .A3(Do0_pre[3]), .S(A0_buf[6:5]), .X(Do0) );
     MUX4x1 #(.WIDTH(WSIZE*8)) Do1MUX ( .CLK(CLK_buf), .A0(Do1_pre[0]), .A1(Do1_pre[1]), .A2(Do1_pre[2]), .A3(Do1_pre[3]), .S(A1_buf[6:5]), .X(Do1) );
+`endif
     
 
 endmodule
@@ -613,6 +619,11 @@ module RAM256_1RW1R #(parameter USE_LATCH=1,
     
 );
 
+`ifdef DFFRAM_LOCAL_DUAL_READ
+    DFFRAM_LOCAL_1RW1R #(.WORDS(256)) ARRAY (
+        .CLK(CLK), .WE0(WE0), .EN0(EN0), .EN1(EN1),
+        .A0(A0), .A1(A1), .Di0(Di0), .Do0(Do0), .Do1(Do1));
+`else
     // Root of the clock tree: the clock pin would otherwise drive every bank and the
     // output mux across the whole macro (slow edges, hold violations at ss)
     wire                    CLK_buf;
@@ -640,6 +651,7 @@ module RAM256_1RW1R #(parameter USE_LATCH=1,
     // Output MUX    
     MUX2x1 #(.WIDTH(WSIZE*8)) Do0MUX ( .CLK(CLK_buf), .A0(Do0_pre[0]), .A1(Do0_pre[1]), .S(A0[7]), .X(Do0) );
     MUX2x1 #(.WIDTH(WSIZE*8)) Do1MUX ( .CLK(CLK_buf), .A0(Do1_pre[0]), .A1(Do1_pre[1]), .S(A1[7]), .X(Do1) );
+`endif
 
 endmodule
 

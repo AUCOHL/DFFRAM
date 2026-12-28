@@ -93,6 +93,11 @@ from librelane_plugin_dffram.compiler import BuildError, build_ram
     help="Use stronger read and select drivers for a standalone SKY130 HD 8x32 1RW RAM.",
 )
 @cloup.option(
+    "--local-dual-read",
+    is_flag=True,
+    help="Use local eight-word read trees for SKY130 HD 128x32 and 256x32 1RW1R.",
+)
+@cloup.option(
     "--banked-dual-read",
     is_flag=True,
     help="Share read registers across 32 words and gate inactive write paths (experimental SKY130 HD 1RW1R).",

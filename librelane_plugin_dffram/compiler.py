@@ -42,6 +42,7 @@ def build_ram(
     ram512_timing_repair=None,
     ram32x64_slew_repair=None,
     banked_dual_read=False,
+    local_dual_read=False,
     receiver_diode_map=None,
     antenna_feedback=None,
     propose_jumpers=False,
@@ -124,6 +125,7 @@ def build_ram(
             pack_control_columns,
             balance_mux_rows,
             banked_dual_read,
+            local_dual_read,
             compact_read_drivers,
         )
     )
@@ -133,7 +135,7 @@ def build_ram(
         ram512_timing_repair = single512x64 and default_layout
 
     pin_placement = pin_placement or (
-        "wirelength" if ram32x64_slew_repair else "ordered"
+        "wirelength" if ram32x64_slew_repair or local_dual_read else "ordered"
     )
     pin_order_file = (
         os.path.join(bb_dir, "pin_order.cfg") if pin_placement == "ordered" else None
@@ -170,6 +172,21 @@ def build_ram(
     ):
         raise BuildError("--ram8-slew-repair requires a SKY130 HD 8x32 1RW RAM.")
 
+    if local_dual_read:
+        if not (
+            sky130_hd_ram
+            and variant == "1RW1R"
+            and words in (128, 256)
+            and word_width == 32
+            and latch
+        ):
+            raise BuildError(
+                "--local-dual-read requires a SKY130 HD 128x32 or 256x32 1RW1R latch RAM."
+            )
+        if word_rows or banked_dual_read or compact_read_drivers:
+            raise BuildError("--local-dual-read selects its own circuit and placement.")
+        word_rows = "local"
+
     if banked_dual_read:
         if variant != "1RW1R":
             raise BuildError("--banked-dual-read requires the 1RW1R RAM variant.")
@@ -184,7 +201,8 @@ def build_ram(
         raise BuildError("--antenna-feedback requires a finite multiple of at least 1.")
 
     if (receiver_diode_map or antenna_feedback is not None) and not (
-        (banked_dual_read and word_rows == "columns")
+        local_dual_read
+        or (banked_dual_read and word_rows == "columns")
         or (
             variant is None
             and building_blocks == "ram"
@@ -194,7 +212,7 @@ def build_ram(
         )
     ):
         raise BuildError(
-            "Receiver diodes require SKY130 HD 1RW byte, paired or column placement, or --banked-dual-read with column placement."
+            "Receiver diodes require SKY130 HD 1RW byte, paired or column placement, --local-dual-read, or --banked-dual-read with column placement."
         )
 
     if word_rows and (building_blocks != "ram" or variant not in (None, "1RW1R")):
@@ -278,6 +296,8 @@ def build_ram(
         synth_defines.append("DFFRAM_COMPACT_READ")
     if banked_dual_read:
         synth_defines.append("DFFRAM_BANKED_DUAL_READ")
+    if local_dual_read:
+        synth_defines.append("DFFRAM_LOCAL_DUAL_READ")
 
     TargetFlow = Flow.factory.get(flow_name) or Flow.factory.get("DFFRAMFlow")
     dffram_flow = TargetFlow(
@@ -313,6 +333,11 @@ def build_ram(
             "VERILOG_FILES": [
                 block_definitions_used,
                 bb_used,
+                *(
+                    [os.path.join(pdk_dir, "local_dual_read.v")]
+                    if local_dual_read
+                    else []
+                ),
                 *(
                     [os.path.join(pdk_dir, "ram16_local_read.v")]
                     if ram32x64_slew_repair
