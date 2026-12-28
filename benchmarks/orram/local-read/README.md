@@ -9,7 +9,8 @@ exact-route repair patch, checksums and a verification manifest.
 
 | Download | Width × height (µm) | Bits/mm² | TT period (ns) | TT power (mW) | Worst setup / hold slack (ns) | Peak antenna / limit |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [128 × 32](./RAM128_1RW1R-views.tar.xz) | 378.12 × 440.64 | 24,584 | 8.976 | 2.472 | +1.768 / +0.571 | 0.983825× |
+| [128 × 32](./RAM128_1RW1R-views.tar.xz?raw=1) | 378.12 × 440.64 | 24,584 | 8.976 | 2.472 | +1.768 / +0.571 | 0.983825× |
+| [256 × 32](./RAM256_1RW1R-views.tar.xz?raw=1) | 378.58 × 875.84 | 24,706 | 10.170 | 3.808 | +1.607 / +1.309 | 0.970375× |
 
 Area, setup-limited period and estimated workload power beat the registered
 ORRAM reference at **all nine matched PVT/RC corners** per published macro.
@@ -138,10 +139,23 @@ The compiler generates the circuit, placement and receiver diodes.
 Signoff covers the **specific repaired routes** in the archives. The
 independent check above can stop on local interconnect markers after
 the router reports zero violations. Inspect the saved reports before
-proceeding. For 128 words we moved five contacts on the AOI outputs
-away from narrow li1 pin edges, adjusted a neighboring met2 connection
-for spacing and used 19 short antenna jumps followed by two more. The
-repairs preserved the original gate netlist.
+proceeding. Both detailed routes initially reported zero violations.
+The independent check and parasitic extraction identified the following
+repairs. Both final DEFs preserve their respective original gate netlists.
+
+- **128 words.** We moved five contacts on AOI outputs away from narrow li1
+  pin edges, adjusted a neighboring met2 connection for spacing and added
+  19 short antenna jumps followed by two more. This cleared five li1
+  markers and 19 antenna nets.
+- **256 words.** We moved three contacts off the same pin edges, closed a
+  met1 spacing notch and added 22 short jumps in three passes to clear
+  17 antenna nets. The SS/max-RC check still found two slew violations
+  on the same read net. Rerouting that connection and its neighboring
+  select wire shortened `BANK[4].SLICE[3].BIT[17].PORT[1].pair_n[3]`
+  from 77.04 to 53.56 µm. Its extracted net capacitance fell from
+  17.06 to 12.60 fF. Both pins then met the 0.75 ns transition limit.
+  The adjacent select wire grew from 88.90 to 107.03 µm and remained
+  within the electrical limits.
 
 For an identical raw DEF, the patch in the extracted bundle replays
 the final wire edits. Check the input hash first. If it differs, use
@@ -189,14 +203,48 @@ python3 "$bench/local-read/compare.py" "$words" "$route" > "$route/corners.csv"
 ```
 
 The comparison exits unsuccessfully if a corner misses setup, hold,
-a producer electrical limit or a PPA target. It uses the registered rows
+a producer electrical limit or a PPA target. It also requires complete
+SPEF annotation and gate-level activity coverage on the local read trees. It uses the registered rows
 of [the ORRAM power and timing data](../receiver-power.csv) and
 [the routed area table](../receiver-diodes.csv). The common SDC holds
 input and output delays at 3.3 ns during period sweeps. Both outputs see
 33.4 fF. The 16.5 ns activity run uses the same 512-cycle stimulus on
 both routed designs. The ORRAM power calculation assigns activity to
 selected tristate drivers. Every new DFFRAM read net has one driver, so
-the gate-level VCD directly supplies its switching activity.
+the gate-level VCD directly supplies its switching activity. These are
+activity-based estimates from functional gate simulation. They do not
+model every glitch or measure silicon current. The production SDC adds
+limits of 0.75 ns transition, 0.20 pF capacitance and ten loads per net.
+Signoff keeps the 16.5 ns clock and all three limits in place.
+
+### Recheck the registered ORRAM reference
+
+The baseline uses positive-transparent storage, column mux 1 and physical
+registers and enables on both read ports. Its area includes that logic.
+The reference passed both the directed gate test and the activity test.
+The stored DEF and gate hashes in [the reference table](../receiver-diodes.csv)
+identify the layouts used here. Re-extraction of those layouts reproduced
+the published setup periods and activity-based totals in all 18 cases.
+The period column is setup-limited. ORRAM has hold failures at some fast
+corners, as recorded in [the reference data](../receiver-power.csv).
+
+To route the reference again with the comparison build of OpenROAD,
+use an empty directory. Check the hashes before comparing to saved data.
+Use the last power total, after selected-driver activity is applied.
+
+```sh
+ref="$PWD/registered-orram-$words"
+mkdir "$ref"
+(
+    cd "$ref"
+    WORDS="$words" openroad -threads 2 -no_init -exit "$bench/registered_orram.tcl"
+    shasum -a 256 ram.v ram.def
+)
+POWER_ALL_CORNERS=1 sh "$bench/measure_dual.sh" registered-orram "$words" \
+    "$ref" "$ref/measured"
+```
+
+### Run physical signoff and write timing models
 
 Run the physical checks in LibreLane. Use standalone OpenSTA 3.1.0 to
 write the Liberty and SDF views from the routed gates, producer SDC and

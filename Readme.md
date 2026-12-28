@@ -10,31 +10,30 @@ The compiler targets SKY130A and SKY130B with the high-density library, and has 
 
 ### SKY130 HD
 
-The [128 × 32 local read-tree macro](./benchmarks/orram/local-read/README.md) passed siPath child signoff, including all nine extracted timing corners and zero slew, capacitance, fanout or nominal antenna violations. At TT it measures **166,615 µm², 8.976 ns and 2.472 mW**. Against registered ORRAM it saves 10.1% area, shortens the setup-limited period by 24.4% and uses 42.0% less estimated workload power. RTL and both placed and routed gates passed all 16 byte masks at every address. [Download 512 B with siPath views](./benchmarks/orram/local-read/RAM128_1RW1R-views.tar.xz?raw=1) · [Compare all corners](./benchmarks/orram/local-read/corners.csv)
-
-#### Earlier banked layouts
-
-The **128 × 32 (512 B)** and **256 × 32 (1 KiB)** SKY130 HD DFFRAMs each have a read/write port and an independent read port (1RW1R). Both ports have registered outputs and their own enables. Both routed macros have **zero detailed-routing and nominal antenna violations**. siPath still reports slew, capacitance and fanout violations on both.
+Both **128 × 32 (512 B)** and **256 × 32 (1 KiB)** 1RW1R macros pass siPath child signoff. These SKY130A latch macros have four byte-write enables and two independently enabled, registered read outputs. The new `--local-dual-read` option replaces shared read buses with a pair of local read trees in each eight-word slice.
 
 | Words × bits | SKY130 1RW1R macro | Layout area (µm²) | Bits/mm² | TT setup-limited period (ns) | Workload power estimate (mW) | Peak antenna ratio / limit |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 128 × 32 | DFFRAM | 151,255 | 27,080 | 11.240 | 3.791 | 0.993325× |
+| 128 × 32 | DFFRAM | 166,615 | 24,584 | 8.976 | 2.472 | 0.983825× |
 | 128 × 32 | ORRAM | 185,265 | 22,109 | 11.875 | 4.264 | 1.658475× |
 | 128 × 32 | OpenRAM, generated | 132,914 | 30,817 | 8.054† | Invalid model | Unmeasured |
-| 256 × 32 | DFFRAM | 311,686 | 26,283 | 11.519 | 6.829 | 0.963000× |
+| 256 × 32 | DFFRAM | 331,576 | 24,706 | 10.170 | 3.808 | 0.970375× |
 | 256 × 32 | ORRAM | 365,513 | 22,412 | 17.774 | 8.449 | 1.671450× |
 | 256 × 32 | OpenRAM, `sky130_sram_1kbyte…` | 190,713 | 42,955 | 8.139† | 2.334† | Unmeasured |
 | 256 × 32 | OpenRAM, `sram_1rw1r_32_256…` | 167,999 | 48,762 | 8.356† | 4.624† | Unmeasured |
 
-DFFRAM beats the registered ORRAM reference on all three measured quantities at both sizes. At **128 × 32**, it uses **18.4% less area**, has a **5.4% shorter setup-limited period** and uses **11.1% less estimated power**. At **256 × 32**, the reductions are **14.7%, 35.2% and 19.2%**, respectively. Both generators use the same rising-edge interface, extracted nominal RC at 1.80 V and 25 °C, and the same 512-cycle workload at 16.5 ns for power. Both sets of routed netlists passed the workload. [Measured data](./benchmarks/orram/receiver-diodes.csv) · [Nine-corner timing and power](./benchmarks/orram/receiver-diodes.md#measured-results)
+DFFRAM uses less layout area, has a shorter setup-limited period and uses less estimated workload power than the registered ORRAM reference at **all nine matched corners for each size**. The TT reductions in that order are **10.1%, 24.4% and 42.0%** at 128 words and **9.3%, 42.8% and 54.9%** at 256 words. [Nine-corner data](./benchmarks/orram/local-read/corners.csv) · [Reproduction and downloads](./benchmarks/orram/local-read/README.md)
 
-OpenRAM uses custom SRAM bitcells. Its physical macro footprints are **12.1% smaller than DFFRAM at 512 B** and **38.8% to 46.1% smaller at 1 KiB**. The LEF sizes match their GDS placement boundaries. All three OpenRAM behavioral models passed the workload. † OpenRAM samples addresses on the rising edge and launches read data on the falling edge. Its timing and power estimates use analytical Liberty models with the same parent constraints. The 512 B Liberty produced an unusable internal-power value. A common extracted timing and power comparison remains open. [OpenRAM measurements, DRC and reproduction](./benchmarks/openram/README.md)
+Density uses the routed macro footprint. The table compares DFFRAM and ORRAM at 1.80 V, 25 °C with nominal extracted RC, the same rising-edge interface, 3.3 ns I/O delays and 33.4 fF loads. The power estimate uses the same 512-cycle simulation at 16.5 ns. Both routed designs passed 128 masked writes and 896 checked reads per size.
+
+OpenRAM uses custom SRAM bitcells. Its physical macro footprints are **20.2% smaller than DFFRAM at 512 B** and **42.5% to 49.3% smaller at 1 KiB**. The LEF sizes match their GDS placement boundaries. All three OpenRAM behavioral models passed the workload. † OpenRAM samples addresses on the rising edge and launches read data on the falling edge. Its timing and power estimates use analytical Liberty models with the same parent constraints. The 512 B Liberty produced an unusable internal-power value. A common extracted timing and power comparison remains open. [OpenRAM measurements, DRC and reproduction](./benchmarks/openram/README.md)
 
 #### Verification
 
-- **Logic.** Markus Scheck’s RAM32 wiring fix connects the second read port through the 16-word slices. Latch and flip-flop RTL, mapped gates and both final routed latch netlists passed. The directed test exercised every address on both ports. The workload checked 896 reads and issued 128 masked writes per size. [Original wiring fix](https://github.com/AUCOHL/DFFRAM/pull/194) · [Test results and netlist hashes](./benchmarks/orram/receiver-diodes.csv)
-- **Layout and timing.** Both DFFRAMs passed KLayout and Magic DRC, stream-out XOR and Netgen LVS. Both met setup and hold at 16.5 ns in all nine process/RC corners. The separate siPath electrical checks record the remaining violations. [Corner data](./benchmarks/orram/receiver-diodes-corners.csv) · [siPath signoff results](./benchmarks/orram/receiver-diodes.md#importing-the-repaired-macro-in-sipath)
-- **Antenna trade-off.** Placing diodes beside their receivers and adding short metal jumps produced the zero-violation layouts above. Smaller alternatives fit a 2× project ceiling, with peaks of 1.907425× at 128 words and 1.802700× at 256 words. Those alternatives retain nominal foundry flags. [Compact layout measurements](./benchmarks/orram/receiver-diodes.md#smaller-layouts-within-the-2-ceiling)
+- **Logic.** RTL, post-PDN gates and both final routed netlists passed all 16 byte masks at every address on the new latch implementation. [Tests and netlist hashes](./benchmarks/orram/local-read/signoff.csv)
+- **Physical checks.** Each reopened layout had zero independent routing and nominal antenna violations. Both passed Magic and KLayout DRC, density, GDS XOR, Netgen LVS and KLayout LVS. The published DEFs include final wire repairs. Fresh routes need independent checks.
+- **Timing and electrical checks.** Both met setup and hold at 16.5 ns in all nine extracted corners with zero slew, capacitance and fanout violations. All nine Liberty models linked and OpenSTA read back all delays and timing checks in each SDF.
+- **Area trade-off.** The local read trees use 10.2% and 6.4% more area than the [earlier banked layouts](./benchmarks/orram/receiver-diodes.md), respectively. The earlier layouts still have electrical violations. The original shared-bus circuit includes [Markus Scheck’s second-port wiring fix](https://github.com/AUCOHL/DFFRAM/pull/194).
 
 In the native ORRAM 1RW1R gate tests, automatic latch selection failed data retention on an independent read address. With a positive-transparent latch, column mux 1 passed and column muxes 2 and 4 returned unknown read bits. The registered reference above uses the passing latch and mux-1 configuration. [ORRAM gate tests and reproducer](./benchmarks/orram/1rw1r.md#orram-gate-level-verification)
 
@@ -65,13 +64,13 @@ All four IHP DFFRAMs passed RTL and routed gate simulation, routed with zero det
 | --- | --- | --- |
 | SKY130 HD 1RW RAM | 32 × 8, 32 × 16, 32 × 32, 128 × 32, 256 × 8, 256 × 16, 256 × 32 | [Latest release archive](https://github.com/AUCOHL/DFFRAM/releases/latest/download/merged-artifacts.tgz) |
 | SKY130 HD 2R1W register file | 32 × 32 | [Same release archive](https://github.com/AUCOHL/DFFRAM/releases/latest/download/merged-artifacts.tgz) |
-| SKY130 HD 1RW1R RAM, experimental | 128 × 32, 256 × 32 | [512 B bundle](./benchmarks/orram/receiver-layouts/RAM128_1RW1R-views.tar.xz?raw=1) · [1 KiB bundle](./benchmarks/orram/receiver-layouts/RAM256_1RW1R-views.tar.xz?raw=1) |
+| SKY130 HD 1RW1R RAM, local read trees | 128 × 32, 256 × 32 | [512 B bundle](./benchmarks/orram/local-read/RAM128_1RW1R-views.tar.xz?raw=1) · [1 KiB bundle](./benchmarks/orram/local-read/RAM256_1RW1R-views.tar.xz?raw=1) |
 | IHP SG13G2 1RW RAM, experimental | 128 × 32, 256 × 32 | [512 B bundle](https://github.com/AUCOHL/DFFRAM/releases/download/ihp-sg13g2-x32-v1/ihp-sg13g2-128x32-1rw.tar.gz) · [1 KiB bundle](https://github.com/AUCOHL/DFFRAM/releases/download/ihp-sg13g2-x32-v1/ihp-sg13g2-256x32-1rw.tar.gz) |
 | IHP SG13G2 1RW1R RAM, experimental | 128 × 32, 256 × 32 | [512 B bundle](https://github.com/AUCOHL/DFFRAM/releases/download/ihp-sg13g2-x32-v1/ihp-sg13g2-128x32-1rw1r.tar.gz) · [1 KiB bundle](https://github.com/AUCOHL/DFFRAM/releases/download/ihp-sg13g2-x32-v1/ihp-sg13g2-256x32-1rw1r.tar.gz) |
 
 Each SKY130 release configuration includes GDS, LEF, gate netlists, Liberty, SDF, SDC, SPEF and SPICE. In release 2026.12.15, all 272 payload files matched the eight checksum manifests. The 1 KiB single-port LEF is `artifacts/merged-artifacts/256x32_DEFAULT/lef/RAM256.lef`. All 26 release CI jobs passed, including 14 RTL configurations, eight hardenings with OpenSTA SDF readback and the package check. [Audited archive](https://github.com/AUCOHL/DFFRAM/releases/download/2026.12.15/merged-artifacts.tgz) · [Release CI](https://github.com/AUCOHL/DFFRAM/actions/runs/49496792566)
 
-Each experimental SKY130 dual-port bundle contains GDS, LEF, DEF, gate netlists, SDC, extracted SPICE, three SPEFs, nine Liberty models and nine SDFs. The companion `macro.yaml` binds the views to siPath corners and records the electrical signoff result. [Contents, manifests and checksums](./benchmarks/orram/receiver-diodes.md#downloading-the-verified-macro-views)
+Each SKY130 dual-port bundle contains GDS, LEF, DEF, gate netlists, SDC, SPICE, three SPEFs, nine Liberty models and nine SDFs. The included `macro.yaml` maps the views to siPath corners and records the signoff result. [Checksums and usage](./benchmarks/orram/local-read/README.md#use-the-published-views)
 
 The compiler supports depths of **8, 32, 128, 256, 512, 1024 and 2048 words**, and widths from **8 to 64 bits in steps of eight**, for both 1RW and 1RW1R. The largest x32 RAM is **2048 × 32 (8 KiB)**. The largest overall is **2048 × 64 (16 KiB)**. We elaborated the banked dual-port RTL at both maxima. Routed dual-port verification covers the two downloadable sizes above. [Supported shapes](./models/ram/config.yml) · [Elaboration and timing views](./benchmarks/orram/1rw1r.md#macro-timing-views)
 
@@ -88,15 +87,15 @@ nix develop
 ./dffram.py -p sky130A -s sky130_fd_sc_hd -b ram 256x32
 ```
 
-For banked 1RW1R, add `-v 1RW1R --banked-dual-read`. The measured antenna repairs also use a receiver map and post-route metal jumps. [Installation and build options](./docs/Usage.md) · [Reproduce the repaired layouts](./benchmarks/orram/receiver-diodes.md#using-a-prior-route-to-place-diodes)
+For the measured SKY130 HD 128 × 32 and 256 × 32 1RW1R macros, add `-v 1RW1R --latch --local-dual-read`. For other sizes, see the banked option in [Installation and build options](./docs/Usage.md#sky130-hd-1rw1r-read-trees). [Reproduce the layouts and final wire repairs](./benchmarks/orram/local-read/README.md#reproduce-the-layout)
 
 The compiler can also place macro pins using the placed cells, generate a diode map from detailed routing, and propose short metal jumps under the routing-layer ceiling. On a 128 × 32 1RW1R build, four proposed jumps brought the measured peak to **1.77475×**, with zero routing DRC markers. [Two-pass build example](./docs/Usage.md#pin-placement-and-detailed-route-antenna-feedback) · [Compiler measurements and verification](./benchmarks/1024x32/README.md#compiler-feedback-results)
 
 ### Use DFFRAM in siPath
 
-The siPath plugin can build a DFFRAM child or import an existing routed run. To use the pregenerated SKY130 1 KiB dual-port macro, unpack its bundle and matching `macro.yaml`, instantiate `RAM256_1RW1R` in the parent RTL, and bind that instance to the views directory. Both sizes were placed in test parents with all nine Liberty corners. Using them for parent exploration requires `allow_failed_signoff: true` on that instance because of the recorded electrical violations. [Copyable parent RTL, YAML and download commands](https://github.com/shalan/sipath/blob/main/plugins/dffram/README.md#use-a-child-in-a-parent)
+The siPath plugin can build a DFFRAM child or import an existing routed run. To use the SKY130 1 KiB 1RW1R macro, unpack its bundle, instantiate `RAM256_1RW1R` in the parent RTL and bind the instance to the extracted directory. Both published SKY130 local read-tree macros passed child signoff and were placed in test parents without a signoff override. The parent test stopped after placement. [Download, verify and bind the macro](./benchmarks/orram/local-read/README.md#use-the-published-views)
 
-For IHP, select `pdk: ihp-sg13g2-dffram` and bind the parent instance to the unpacked bundle. Each bundle includes its own three-corner `macro.yaml` and parent LVS CDL. The same per-instance signoff opt-in applies. [IHP parent RTL, YAML and routed examples](./benchmarks/ihp/README.md#sipath-integration-checks)
+For IHP, select `pdk: ihp-sg13g2-dffram` and bind the parent instance to the unpacked bundle. Each bundle includes its own three-corner `macro.yaml` and parent LVS CDL. The experimental IHP bundles still require `allow_failed_signoff: true` on the instance. [IHP parent RTL, YAML and routed examples](./benchmarks/ihp/README.md#sipath-integration-checks)
 
 ## Platform support status
 

@@ -1,12 +1,12 @@
 # OpenRAM on SKY130 at 128 × 32 and 256 × 32
 
-These 512 B and 1 KiB SRAMs have one read/write port, one independent read port and four byte-write enables. DFFRAM and ORRAM store bits in standard cells. OpenRAM uses custom SRAM bitcells and peripheral circuits. The comparison uses actual layout dimensions for all three compilers. [OpenRAM measurements and GDS hashes](./results.csv) · [DFFRAM and registered ORRAM routed results](../orram/receiver-diodes.md) · [OpenRAM SKY130 macro catalog](https://github.com/VLSIDA/sky130_sram_macros/tree/965df150c754fe2b3f93a0bd1f9883eb114279b2)
+These 512 B and 1 KiB SRAMs have one read/write port, one independent read port and four byte-write enables. DFFRAM and ORRAM store bits in standard cells. OpenRAM uses custom SRAM bitcells and peripheral circuits. The comparison uses actual layout dimensions for all three compilers. [OpenRAM measurements and GDS hashes](./results.csv) · [DFFRAM local read trees and registered ORRAM](../orram/local-read/README.md) · [OpenRAM SKY130 macro catalog](https://github.com/VLSIDA/sky130_sram_macros/tree/965df150c754fe2b3f93a0bd1f9883eb114279b2)
 
 | OpenRAM top | Words × bits | GDS boundary (µm) | Area (µm²) | Bits/mm² | Area below DFFRAM | TT parent setup period (ns) | TT model power (mW) |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| `sky130_sram_512byte_1rw1r_32x128_8`, generated | 128 × 32 | 478.970 × 277.500 | 132,914.18 | 30,817 | 12.1% | 8.054 | Invalid |
-| `sky130_sram_1kbyte_1rw1r_32x256_8`, published | 256 × 32 | 479.780 × 397.500 | 190,712.55 | 42,955 | 38.8% | 8.139 | 2.334 |
-| `sram_1rw1r_32_256_8_sky130`, published | 256 × 32 | 376.480 × 446.235 | 167,998.55 | 48,762 | 46.1% | 8.356 | 4.624 |
+| `sky130_sram_512byte_1rw1r_32x128_8`, generated | 128 × 32 | 478.970 × 277.500 | 132,914.18 | 30,817 | 20.2% | 8.054 | Invalid |
+| `sky130_sram_1kbyte_1rw1r_32x256_8`, published | 256 × 32 | 479.780 × 397.500 | 190,712.55 | 42,955 | 42.5% | 8.139 | 2.334 |
+| `sram_1rw1r_32_256_8_sky130`, published | 256 × 32 | 376.480 × 446.235 | 167,998.55 | 48,762 | 49.3% | 8.356 | 4.624 |
 
 The two 1 KiB layouts are separate published designs. Measurements use the GDS and LEF distributed by open_pdks `8afc8346a57fe1ab7934ba5a6056ea8b43078e71`. Each top-level GDS placement boundary (layer 235, datatype 4) matches the LEF `SIZE`. In the smaller 1 KiB design other GDS geometry extends to 377.100 × 447.140 µm. Using that full envelope gives 168,616.49 µm². Density is stored bits divided by placement area. [479.780 µm layout](https://github.com/VLSIDA/sky130_sram_macros/tree/965df150c754fe2b3f93a0bd1f9883eb114279b2/sky130_sram_1kbyte_1rw1r_32x256_8) · [376.480 µm layout](https://github.com/VLSIDA/sky130_sram_macros/tree/965df150c754fe2b3f93a0bd1f9883eb114279b2/sram_1rw1r_32_256_8_sky130)
 

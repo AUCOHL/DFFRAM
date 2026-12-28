@@ -219,6 +219,23 @@ jobs:
           netlist="$PWD/products/$dual/nl/$dual.nl.v"
           grep -q 'sky130_fd_sc_hd__diode_2 DFFRAM_ANTENNA_' "$netlist"
           make -C verification gate-level VARIANT=1RW1R LOCAL_DUAL_READ=1 GATE_NETLIST="$netlist"
+      - name: Verify published local 1RW1R routed views and simulate the packaged gates
+        if: (matrix.count == '128' || matrix.count == '256') && matrix.width == '32' && matrix.variant == 'DEFAULT'
+        env:
+          WORDS: ${{ matrix.count }}
+        run: |
+          export PDK_ROOT="$(jq -er .PDK_ROOT build/*/RAM"$WORDS"/runs/*/resolved.json)"
+          dual="RAM${WORDS}_1RW1R"
+          bench="$PWD/benchmarks/orram/local-read"
+          unpacked=$(mktemp -d)
+          (cd "$bench" && sha256sum --check SHA256SUMS)
+          tar -xJf "$bench/$dual-views.tar.xz" -C "$unpacked"
+          views="$unpacked/$dual"
+          (cd "$views" && sha256sum --check SHA256SUMS)
+          jq -e --arg name "$dual" '.macro == $name and .verified.sipath_pass and
+            .verified.ppa_wins == 9 and .verified.setup_hold_drv_corners == 9' "$views/manifest.json"
+          make -C verification gate-level VARIANT=1RW1R LOCAL_DUAL_READ=1 \
+            GATE_NETLIST="$views/nl/$dual.nl.v"
       - name: Verify receiver-directed diode placement and gates
         if: matrix.count == '128' && matrix.width == '32' && matrix.variant == 'DEFAULT'
         run: |
