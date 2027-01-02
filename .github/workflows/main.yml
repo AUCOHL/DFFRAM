@@ -39,6 +39,8 @@ jobs:
         uses: actions/checkout@v5
       - name: Lint
         run: make lint
+      - name: Test routed antenna and contact repairs
+        run: PYTHONPATH=librelane_plugin_dffram python3 verification/tests/local_read_repair.py
   verify_models:
     name: Verify (${{ matrix.count }}x${{ matrix.width }}_${{ matrix.variant }})
     runs-on: ubuntu-24.04
@@ -204,7 +206,7 @@ jobs:
             ([keys[] | select(startswith("timing__setup__ws__corner:"))] | length) == 9' \
             "products/$top/metrics.json"
           WORDS=32 GATE_NETLIST="$PWD/products/$top/nl/$top.nl.v" bash verification/check_x64_timing.sh
-      - name: Verify local 1RW1R read trees and automatic receiver diodes
+      - name: Harden local 1RW1R read trees and recheck repaired wires
         if: (matrix.count == '128' || matrix.count == '256') && matrix.width == '32' && matrix.variant == 'DEFAULT'
         env:
           WORDS: ${{ matrix.count }}
@@ -213,9 +215,17 @@ jobs:
           make -C verification rtl-x32 VARIANT=1RW1R LOCAL_DUAL_READ=1
           nix develop --command ./dffram.py "${WORDS}x32" --manual-pdk --pdk-root "$PDK_ROOT" \
             -p sky130A -s sky130_fd_sc_hd -v 1RW1R --latch --local-dual-read \
-            --to OpenROAD.GeneratePDN --skip OpenROAD.STAPrePNR --run-tag local-dual-read \
-            -c RT_MAX_LAYER=met5 -c GRT_ADJUSTMENT=0
+            --antenna-feedback 1 --run-tag local-dual-read -c DRT_THREADS=4
           dual="RAM${WORDS}_1RW1R"
+          jq -e '.route__drc_errors == 0 and .antenna__violating__nets == 0 and
+            .antenna__violating__pins == 0 and .dffram__antenna__nominal_pins == 0 and
+            .dffram__route__repair_passes != null and .magic__drc_error__count == 0 and
+            .design__xor_difference__count == 0 and .design__lvs_error__count == 0 and
+            .design__max_slew_violation__count == 0 and .design__max_cap_violation__count == 0 and
+            .design__max_fanout_violation__count == 0 and .timing__setup_vio__count == 0 and
+            .timing__hold_vio__count == 0 and
+            ([keys[] | select(startswith("timing__setup__ws__corner:"))] | length) == 9' \
+            "products/$dual/metrics.json"
           netlist="$PWD/products/$dual/nl/$dual.nl.v"
           grep -q 'sky130_fd_sc_hd__diode_2 DFFRAM_ANTENNA_' "$netlist"
           make -C verification gate-level VARIANT=1RW1R LOCAL_DUAL_READ=1 GATE_NETLIST="$netlist"

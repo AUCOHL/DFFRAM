@@ -95,7 +95,7 @@ from librelane_plugin_dffram.compiler import BuildError, build_ram
 @cloup.option(
     "--local-dual-read",
     is_flag=True,
-    help="Use local eight-word read trees for SKY130 HD 128x32 and 256x32 1RW1R.",
+    help="Use local read trees and automatic post-route repairs for SKY130 HD 128x32 and 256x32 1RW1R.",
 )
 @cloup.option(
     "--banked-dual-read",

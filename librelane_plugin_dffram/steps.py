@@ -16,6 +16,12 @@ from librelane.logging import warn
 from librelane.state import DesignFormat
 from librelane.steps import OpenROAD, OpenROADStep, OdbpyStep, Step, StepError
 
+from .scripts.local_read_repair import (
+    antenna_failures,
+    repair_antennas,
+    repair_contacts,
+)
+
 __file_dir__ = Path(__file__).absolute().parent
 
 
@@ -23,6 +29,74 @@ class STAPostPNR(OpenROAD.STAPostPNR):
     # Keep the existing --from/--to step ID within the DFFRAM flow.
     def get_script_path(self):
         return str(__file_dir__ / "scripts" / "sta_post_pnr.tcl")
+
+
+@Step.factory.register()
+class RepairLocalRead(OpenROADStep):
+    id = "DFFRAM.RepairLocalRead"
+    name = "Repair and recheck local read routes"
+    inputs = OpenROADStep.inputs + [DesignFormat.DEF]
+    outputs = [DesignFormat.ODB, DesignFormat.DEF]
+    max_passes = 12
+
+    def get_script_path(self):
+        return str(__file_dir__ / "scripts" / "repair_local_read.tcl")
+
+    def run(self, state_in, **kwargs):
+        kwargs, env = self.extract_env(kwargs)
+        route = Path(state_in[DesignFormat.DEF])
+        jumps = contacts = 0
+        for index in range(self.max_passes + 1):
+            directory = Path(self.step_dir) / f"pass-{index:02d}"
+            directory.mkdir(exist_ok=True)
+            env["DFFRAM_AUDIT_DIR"] = str(directory)
+            env["DFFRAM_ROUTE_DEF"] = str(route)
+            views, metrics = super().run(
+                state_in, env=env.copy(), log_to=directory / "openroad.log", **kwargs
+            )
+            try:
+                failures = antenna_failures(directory / "antenna.rpt", metrics)
+                drc = directory / "route.drc"
+                if not index:
+                    before = {
+                        key: metrics[f"antenna__violating__{key}"]
+                        for key in ("nets", "pins")
+                    }
+                if not failures and drc.stat().st_size == 0:
+                    if not all(key in views for key in self.outputs):
+                        raise StepError("Missing checked route views")
+                    metrics.update(
+                        {
+                            "dffram__antenna__initial_nets": before["nets"],
+                            "dffram__antenna__initial_pins": before["pins"],
+                            "dffram__antenna__jumpers": jumps,
+                            "dffram__route__contact_moves": contacts,
+                            "dffram__route__repair_passes": index,
+                        }
+                    )
+                    return views, metrics
+                if index == self.max_passes:
+                    raise StepError(
+                        f"Route repair did not converge. Inspect {directory}"
+                    )
+                if failures:
+                    design, count = repair_antennas(
+                        route.read_text(),
+                        failures,
+                        directory,
+                        self.config["RT_MAX_LAYER"],
+                        first_pass=not jumps,
+                    )
+                    jumps += count
+                else:
+                    design, count = repair_contacts(route.read_text(), drc)
+                    contacts += count
+            except (OSError, ValueError, KeyError) as error:
+                raise StepError(
+                    f"Cannot close route in {directory}: {error}"
+                ) from error
+            route = directory / "candidate.def"
+            route.write_text(design)
 
 
 @Step.factory.register()

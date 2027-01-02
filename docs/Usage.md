@@ -143,26 +143,43 @@ make -C verification gate-level WORDS=8 PDK_ROOT="$PDK_ROOT" \
 For a 128 × 32 or 256 × 32 SKY130 HD 1RW1R latch RAM, use
 `--local-dual-read`. Each eight-word slice has two independent read
 trees. The compiler selects the placement, uses wirelength-based pins
-and places receiver diodes. This option works with the standard four
-byte enables. Use the generated LEF for pin positions.
+and places receiver diodes. It uses the full global routing capacity
+through met4, leaving met5 for the parent. After detailed routing, it
+repairs the actual wires before extraction. This option works with the
+standard four byte enables. Use the generated LEF for pin positions.
 
 ```sh
 words=128  # or 256
 ./dffram.py --manual-pdk --pdk-root "$PDK_ROOT" -p sky130A -s sky130_fd_sc_hd \
-    -v 1RW1R --latch --local-dual-read --to OpenROAD.GeneratePDN --skip OpenROAD.STAPrePNR \
-    -c RT_MAX_LAYER=met5 -c GRT_ADJUSTMENT=0 "${words}x32"
+    -v 1RW1R --latch --local-dual-read --run-tag local-read "${words}x32"
 make -C verification rtl-x32 WORDS="$words" VARIANT=1RW1R LOCAL_DUAL_READ=1
 make -C verification gate-level WORDS="$words" VARIANT=1RW1R LOCAL_DUAL_READ=1 \
     GATE_NETLIST="$PWD/products/RAM${words}_1RW1R/nl/RAM${words}_1RW1R.nl.v"
 ```
 
 Set `PDK_ROOT` to the directory containing `sky130A` for the tests.
-The commands above stop after power grid generation. Continue with the
-[matched routing, signoff and PPA flow](../benchmarks/orram/local-read/README.md)
-to reproduce the benchmark. That flow caps signal and clock routing at met4.
-The [verified hard macros](../benchmarks/orram/local-read/README.md#use-the-published-views)
-include final wire repairs and a siPath `macro.yaml`. Check a new route
-independently before using it in a parent.
+The full build runs `DFFRAM.RepairLocalRead` automatically. The step
+reopens the detailed DEF, checks the PDK antenna rules and adds a short
+jumper near the worst receiver of each failing net. On later passes it
+splits long runs on the remaining nets. It also checks routing DRC on the
+reopened layout and adjusts contacts on recognized stepped li1 pins.
+The compiler stops if it cannot clear the violations. It preserves the
+placed cells and gate netlist. Extraction and stream-out use the accepted
+ODB and DEF. No archived patch or antenna waiver is needed.
+
+Look under `runs/local-read/*-dffram-repairlocalread/pass-*` in the
+design build directory for antenna reports, jumper coordinates and DRC
+reports. The product's `metrics.json` records the initial net and pin
+counts, jumper and contact counts, and final `antenna__violating__nets`
+and `antenna__violating__pins`. An optional `--antenna-feedback` audit
+runs on the repaired database. Its threshold cannot relax the repair
+step's nominal limit. Stopping at `OpenROAD.GeneratePDN` or
+`OpenROAD.DetailedRouting` skips repair.
+
+Use the [signoff and PPA checks](../benchmarks/orram/local-read/README.md#check-a-finished-route)
+to validate a new layout before using it in a parent. The
+[downloadable macros](../benchmarks/orram/local-read/README.md#use-the-published-views)
+are separate, previously verified routes with a siPath `macro.yaml`.
 The Python equivalent of the circuit option is `build_ram("128x32",
 variant="1RW1R", local_dual_read=True)`.
 An explicit `--receiver-diode-map` replaces the automatic receiver list.
