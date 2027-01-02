@@ -163,19 +163,26 @@ reopens the detailed DEF, checks the PDK antenna rules and adds a short
 jumper near the worst receiver of each failing net. On later passes it
 splits long runs on the remaining nets. It also checks routing DRC on the
 reopened layout and adjusts contacts on recognized stepped li1 pins.
+For long read-pair detours, it can reroute part of a stronger output
+connection to make room for the shorter read path. It rechecks every
+changed route. Extracted timing must pass setup, hold, maximum slew,
+capacitance and fanout checks at each configured corner.
 The compiler stops if it cannot clear the violations. It preserves the
 placed cells and gate netlist. Extraction and stream-out use the accepted
 ODB and DEF. No archived patch or antenna waiver is needed.
 
 Look under `runs/local-read/*-dffram-repairlocalread/pass-*` in the
-design build directory for antenna reports, jumper coordinates and DRC
-reports. The product's `metrics.json` records the initial net and pin
-counts, jumper and contact counts, and final `antenna__violating__nets`
+design build directory for antenna and DRC reports. `jumps.csv` records
+jumper coordinates and `detours.csv` records any read and output wire
+changes. The product's `metrics.json` records the initial net and pin
+counts, jumper and contact counts, `dffram__route__shortened_pairs`,
+and the final `antenna__violating__nets`
 and `antenna__violating__pins`. An optional `--antenna-feedback` audit
 runs on the repaired database. Its threshold cannot relax the repair
 step's nominal limit. Stopping at `OpenROAD.GeneratePDN` or
 `OpenROAD.DetailedRouting` skips repair.
 
+See [fresh compiler results](../benchmarks/orram/local-read/README.md#build-a-new-route-with-automatic-repairs).
 Use the [signoff and PPA checks](../benchmarks/orram/local-read/README.md#check-a-finished-route)
 to validate a new layout before using it in a parent. The
 [downloadable macros](../benchmarks/orram/local-read/README.md#use-the-published-views)

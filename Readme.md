@@ -10,7 +10,9 @@ The compiler targets SKY130A and SKY130B with the high-density library, and has 
 
 ### SKY130 HD
 
-Both **128 × 32 (512 B)** and **256 × 32 (1 KiB)** 1RW1R macros pass siPath child signoff. These SKY130A latch macros have four byte-write enables and two independently enabled, registered read outputs. The new `--local-dual-read` option replaces shared read buses with a pair of local read trees in each eight-word slice.
+Both **128 × 32 (512 B)** and **256 × 32 (1 KiB)** 1RW1R macros pass siPath child signoff. These SKY130A latch macros have four byte-write enables and two independently enabled, registered read outputs. With `--local-dual-read`, each eight-word slice has two local read trees. The compiler repairs antenna violations on the new route before extraction. Both fresh builds and their one-macro test parents passed siPath signoff without waivers. [Automatic repair results and commands](./benchmarks/orram/local-read/README.md#build-a-new-route-with-automatic-repairs)
+
+The comparison below uses the downloadable macros. Their routes differ from the fresh compiler builds.
 
 | Words × bits | SKY130 1RW1R macro | Layout area (µm²) | Bits/mm² | TT setup-limited period (ns) | Workload power estimate (mW) | Peak antenna ratio / limit |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -31,7 +33,7 @@ OpenRAM uses custom SRAM bitcells. Its physical macro footprints are **20.2% sma
 #### Verification
 
 - **Logic.** RTL, post-PDN gates and both final routed netlists passed all 16 byte masks at every address on the new latch implementation. [Tests and netlist hashes](./benchmarks/orram/local-read/signoff.csv)
-- **Physical checks.** Each reopened layout had zero independent routing and nominal antenna violations. Both passed Magic and KLayout DRC, density, GDS XOR, Netgen LVS and KLayout LVS. The published DEFs include final wire repairs. Fresh routes need independent checks.
+- **Physical checks.** Each reopened layout had zero independent routing and nominal antenna violations. Both passed Magic and KLayout DRC, density, GDS XOR, Netgen LVS and KLayout LVS. For new builds, the compiler reopens the DEF and rechecks the antenna rules and routing after repairs. [Fresh build verification](./benchmarks/orram/local-read/compiler-signoff.csv)
 - **Timing and electrical checks.** Both met setup and hold at 16.5 ns in all nine extracted corners with zero slew, capacitance and fanout violations. All nine Liberty models linked and OpenSTA read back all delays and timing checks in each SDF.
 - **Area trade-off.** The local read trees use 10.2% and 6.4% more area than the [earlier banked layouts](./benchmarks/orram/receiver-diodes.md), respectively. The earlier layouts still have electrical violations. The original shared-bus circuit includes [Markus Scheck’s second-port wiring fix](https://github.com/AUCOHL/DFFRAM/pull/194).
 
@@ -87,13 +89,13 @@ nix develop
 ./dffram.py -p sky130A -s sky130_fd_sc_hd -b ram 256x32
 ```
 
-For the measured SKY130 HD 128 × 32 and 256 × 32 1RW1R macros, add `-v 1RW1R --latch --local-dual-read`. For other sizes, see the banked option in [Installation and build options](./docs/Usage.md#sky130-hd-1rw1r-read-trees). [Reproduce the layouts and final wire repairs](./benchmarks/orram/local-read/README.md#reproduce-the-layout)
+For the measured SKY130 HD 128 × 32 and 256 × 32 1RW1R macros, add `-v 1RW1R --latch --local-dual-read`. For other sizes, see the banked option in [Installation and build options](./docs/Usage.md#sky130-hd-1rw1r-read-trees). [Compile and verify a new route](./benchmarks/orram/local-read/README.md#build-a-new-route-with-automatic-repairs) · [Reproduce the published layouts](./benchmarks/orram/local-read/README.md#reproduce-the-layout)
 
 The compiler can also place macro pins using the placed cells, generate a diode map from detailed routing, and propose short metal jumps under the routing-layer ceiling. On a 128 × 32 1RW1R build, four proposed jumps brought the measured peak to **1.77475×**, with zero routing DRC markers. [Two-pass build example](./docs/Usage.md#pin-placement-and-detailed-route-antenna-feedback) · [Compiler measurements and verification](./benchmarks/1024x32/README.md#compiler-feedback-results)
 
 ### Use DFFRAM in siPath
 
-The siPath plugin can build a DFFRAM child or import an existing routed run. To use the SKY130 1 KiB 1RW1R macro, unpack its bundle, instantiate `RAM256_1RW1R` in the parent RTL and bind the instance to the extracted directory. Both published SKY130 local read-tree macros passed child signoff and were placed in test parents without a signoff override. The parent test stopped after placement. [Download, verify and bind the macro](./benchmarks/orram/local-read/README.md#use-the-published-views)
+The siPath plugin can build a DFFRAM child or import an existing routed run. To use the SKY130 1 KiB 1RW1R macro, unpack its bundle, instantiate `RAM256_1RW1R` in the parent RTL and bind the instance to the extracted directory. Both published SKY130 local read-tree macros passed child signoff. The [two routed siPath example parents](https://github.com/shalan/sipath/tree/41e90fe8fa1422fb68a6412394260e16ef7496ec/plugins/dffram#routed-parent-results) also passed signoff without waivers. [Download, verify and bind the macro](./benchmarks/orram/local-read/README.md#use-the-published-views)
 
 For IHP, select `pdk: ihp-sg13g2-dffram` and bind the parent instance to the unpacked bundle. Each bundle includes its own three-corner `macro.yaml` and parent LVS CDL. The experimental IHP bundles still require `allow_failed_signoff: true` on the instance. [IHP parent RTL, YAML and routed examples](./benchmarks/ihp/README.md#sipath-integration-checks)
 
