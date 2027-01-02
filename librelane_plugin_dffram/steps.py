@@ -18,9 +18,11 @@ from librelane.steps import OpenROAD, OpenROADStep, OdbpyStep, Step, StepError
 
 from .scripts.local_read_repair import (
     antenna_failures,
+    check_timing,
     repair_antennas,
     repair_contacts,
 )
+from .scripts.read_pair_routes import route_metrics, shorten_pairs
 
 __file_dir__ = Path(__file__).absolute().parent
 
@@ -30,6 +32,15 @@ class STAPostPNR(OpenROAD.STAPostPNR):
     def get_script_path(self):
         return str(__file_dir__ / "scripts" / "sta_post_pnr.tcl")
 
+    def run(self, state_in, **kwargs):
+        views, metrics = super().run(state_in, **kwargs)
+        if "dffram__route__repair_passes" in state_in.metrics:
+            try:
+                check_timing(metrics, self.config["STA_CORNERS"])
+            except ValueError as error:
+                raise StepError(str(error)) from error
+        return views, metrics
+
 
 @Step.factory.register()
 class RepairLocalRead(OpenROADStep):
@@ -37,7 +48,7 @@ class RepairLocalRead(OpenROADStep):
     name = "Repair and recheck local read routes"
     inputs = OpenROADStep.inputs + [DesignFormat.DEF]
     outputs = [DesignFormat.ODB, DesignFormat.DEF]
-    max_passes = 12
+    max_passes = 16
 
     def get_script_path(self):
         return str(__file_dir__ / "scripts" / "repair_local_read.tcl")
@@ -45,7 +56,7 @@ class RepairLocalRead(OpenROADStep):
     def run(self, state_in, **kwargs):
         kwargs, env = self.extract_env(kwargs)
         route = Path(state_in[DesignFormat.DEF])
-        jumps = contacts = 0
+        jumps = contacts = detours = 0
         for index in range(self.max_passes + 1):
             directory = Path(self.step_dir) / f"pass-{index:02d}"
             directory.mkdir(exist_ok=True)
@@ -65,12 +76,26 @@ class RepairLocalRead(OpenROADStep):
                 if not failures and drc.stat().st_size == 0:
                     if not all(key in views for key in self.outputs):
                         raise StepError("Missing checked route views")
+                    # Check for long detours after the antenna and contact
+                    # repairs. Reopen and recheck any changed wires as usual.
+                    if not detours and self.config["RT_MAX_LAYER"] == "met4":
+                        design, detours = shorten_pairs(route.read_text(), directory)
+                        if detours:
+                            if index == self.max_passes:
+                                raise StepError(f"Out of repair passes in {directory}")
+                            route = directory / "candidate.def"
+                            route.write_text(design)
+                            continue
+                    metrics.update(
+                        route_metrics(Path(views[DesignFormat.DEF]).read_text())
+                    )
                     metrics.update(
                         {
                             "dffram__antenna__initial_nets": before["nets"],
                             "dffram__antenna__initial_pins": before["pins"],
                             "dffram__antenna__jumpers": jumps,
                             "dffram__route__contact_moves": contacts,
+                            "dffram__route__shortened_pairs": detours,
                             "dffram__route__repair_passes": index,
                         }
                     )
