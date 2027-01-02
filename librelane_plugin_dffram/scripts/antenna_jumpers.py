@@ -14,7 +14,10 @@ from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 
-from antenna_report import antenna_rules
+if __package__:
+    from .antenna_report import antenna_rules
+else:
+    from antenna_report import antenna_rules
 
 NET = re.compile(r"^    - (\S+) (.*?);$", re.MULTILINE | re.DOTALL)
 CELL = re.compile(
@@ -209,7 +212,9 @@ def distance(point, a, b):
     )
 
 
-def choose_jump(point, layer, segments, shapes, span, nearest_segment=False):
+def choose_jump(
+    point, layer, segments, shapes, span, nearest_segment=False, bisect=False
+):
     """Try long segments near the receiver, on the upper layer's track grid."""
     transition = TRANSITIONS[layer]
     # The M1M2_PR lower enclosure is 320 × 260 nm on 340 nm met1 tracks.
@@ -248,7 +253,12 @@ def choose_jump(point, layer, segments, shapes, span, nearest_segment=False):
                 for p in (a, b)
             ):
                 continue
-            rank = segment_distance, distance(point, a, b), first - last, a, b
+            if bisect:
+                # An earlier jump can leave a different branch of the tree
+                # exposed. Prefer cutting the longest remaining run in half.
+                rank = first - last, abs(first + last - lo - hi), a, b
+            else:
+                rank = segment_distance, distance(point, a, b), first - last, a, b
             if best is None or rank < best[0]:
                 best = rank, segment, a, b
     return best[1:] if best else None
@@ -273,6 +283,113 @@ def replace_segment(segment, a, b):
     return "\n".join(segment.indent + line for line in lines) + (
         " ;" if segment.text.rstrip().endswith(";") else ""
     )
+
+
+def propose_jumpers(
+    design,
+    failures,
+    max_layer,
+    *,
+    span,
+    nearest_segment=False,
+    all_segments=False,
+    bisect=False,
+):
+    """Return the modified DEF text and a record of every changed segment."""
+    if (
+        "UNITS DISTANCE MICRONS 1000 ;" not in design
+        or "sky130_fd_sc_hd__" not in design
+    ):
+        raise ValueError(
+            "Expected an OpenROAD SKY130 HD DEF in 1000 DBU per micrometre"
+        )
+    transitions = {k: v for k, v in TRANSITIONS.items() if v.upper <= max_layer}
+    for transition in transitions.values():
+        for axis in ("X", "Y"):
+            if not re.search(
+                rf"^TRACKS {axis} {transition.origin} DO \d+ STEP {transition.pitch} LAYER {transition.upper} ;$",
+                design,
+                re.MULTILINE,
+            ):
+                raise ValueError(f"Unexpected {transition.upper} track grid")
+    components = design[design.index("COMPONENTS ") : design.index("END COMPONENTS")]
+    locations = {m[1]: (int(m[2]), int(m[3])) for m in CELL.finditer(components)}
+    start = design.index("\nNETS ")
+    end = design.index("\nEND NETS", start)
+    nets = design[start:end]
+    power = design[design.index("SPECIALNETS ") : design.index("END SPECIALNETS")]
+    shapes, segments = read_shapes(nets, power, failures, transitions)
+    changes = defaultdict(list)
+    rows = []
+    for net, (ratio, receiver, layer) in sorted(
+        failures.items(), key=lambda item: -item[1][0]
+    ):
+        if layer not in transitions:
+            continue
+        point = locations[receiver.rsplit("/", 1)[0]]
+        groups = (
+            ([s] for s in segments[net] if s.layer == layer)
+            if all_segments
+            else [segments[net]]
+        )
+        for group in groups:
+            candidate = choose_jump(
+                point, layer, group, shapes, span, nearest_segment, bisect
+            )
+            if candidate is None:
+                continue
+            segment, a, b = candidate
+            transition = TRANSITIONS[layer]
+            shapes.add(
+                transition.upper, rectangle(a, b, max(190, *transition.upper_half)), net
+            )
+            for position in (a, b):
+                shapes.add(
+                    layer,
+                    rectangle(position, position, max(195, *transition.lower_half)),
+                    net,
+                )
+                shapes.add(
+                    transition.cut,
+                    rectangle(position, position, transition.cut_half),
+                    net,
+                )
+            changes[net].append((segment.text, replace_segment(segment, a, b)))
+            rows.append((net, receiver, layer, ratio, *a, *b))
+
+    def rewrite(match):
+        name = match[1]
+        if name not in changes:
+            return match[0]
+        wire = match[0]
+        for old, new in changes.pop(name):
+            if wire.count(old) != 1:
+                raise ValueError(f"Ambiguous routed segment on {name}")
+            wire = wire.replace(old, new)
+        return wire
+
+    routed = NET.sub(rewrite, nets)
+    if changes:
+        raise ValueError(f"Missing DEF nets: {', '.join(changes)}")
+    return design[:start] + routed + design[end:], rows
+
+
+def write_jumps(path, rows):
+    with path.open("w", newline="") as output:
+        writer = csv.writer(output, lineterminator="\n")
+        writer.writerow(
+            (
+                "net",
+                "receiver",
+                "layer",
+                "prior_multiple",
+                "x1_dbu",
+                "y1_dbu",
+                "x2_dbu",
+                "y2_dbu",
+            )
+        )
+        writer.writerows(rows)
 
 
 def main():
@@ -311,97 +428,21 @@ def main():
     if args.route.resolve() == args.outdir.resolve():
         parser.error("Choose a separate output directory")
     design = (args.route / "ram.def").read_text()
-    if (
-        "UNITS DISTANCE MICRONS 1000 ;" not in design
-        or "sky130_fd_sc_hd__" not in design
-    ):
-        parser.error("Expected an OpenROAD SKY130 HD DEF in 1000 DBU per micrometre")
-    transitions = {k: v for k, v in TRANSITIONS.items() if v.upper <= args.max_layer}
-    for transition in transitions.values():
-        for axis in ("X", "Y"):
-            if not re.search(
-                rf"^TRACKS {axis} {transition.origin} DO \d+ STEP {transition.pitch} LAYER {transition.upper} ;$",
-                design,
-                re.MULTILINE,
-            ):
-                parser.error(f"Unexpected {transition.upper} track grid")
     failures = worst_receivers(args.route / "antenna.rpt", args.multiple)
-    components = design[design.index("COMPONENTS ") : design.index("END COMPONENTS")]
-    locations = {m[1]: (int(m[2]), int(m[3])) for m in CELL.finditer(components)}
-    start = design.index("\nNETS ")
-    end = design.index("\nEND NETS", start)
-    nets = design[start:end]
-    power = design[design.index("SPECIALNETS ") : design.index("END SPECIALNETS")]
-    shapes, segments = read_shapes(nets, power, failures, transitions)
-    changes = defaultdict(list)
-    rows = []
-    for net, (ratio, receiver, layer) in sorted(
-        failures.items(), key=lambda item: -item[1][0]
-    ):
-        if layer not in transitions:
-            continue
-        point = locations[receiver.rsplit("/", 1)[0]]
-        groups = (
-            ([s] for s in segments[net] if s.layer == layer)
-            if args.all_segments
-            else [segments[net]]
+    try:
+        routed, rows = propose_jumpers(
+            design,
+            failures,
+            args.max_layer,
+            span=args.span,
+            nearest_segment=args.nearest_segment,
+            all_segments=args.all_segments,
         )
-        for group in groups:
-            candidate = choose_jump(
-                point, layer, group, shapes, args.span, args.nearest_segment
-            )
-            if candidate is None:
-                continue
-            segment, a, b = candidate
-            transition = TRANSITIONS[layer]
-            shapes.add(
-                transition.upper, rectangle(a, b, max(190, *transition.upper_half)), net
-            )
-            for position in (a, b):
-                shapes.add(
-                    layer,
-                    rectangle(position, position, max(195, *transition.lower_half)),
-                    net,
-                )
-                shapes.add(
-                    transition.cut,
-                    rectangle(position, position, transition.cut_half),
-                    net,
-                )
-            changes[net].append((segment.text, replace_segment(segment, a, b)))
-            rows.append((net, receiver, layer, ratio, *a, *b))
-
-    def rewrite(match):
-        name = match[1]
-        if name not in changes:
-            return match[0]
-        wire = match[0]
-        for old, new in changes.pop(name):
-            if wire.count(old) != 1:
-                raise ValueError(f"Ambiguous routed segment on {name}")
-            wire = wire.replace(old, new)
-        return wire
-
-    routed = NET.sub(rewrite, nets)
-    if changes:
-        raise ValueError(f"Missing DEF nets: {', '.join(changes)}")
+    except ValueError as error:
+        parser.error(str(error))
     args.outdir.mkdir(parents=True, exist_ok=True)
-    (args.outdir / "ram.def").write_text(design[:start] + routed + design[end:])
-    with (args.outdir / "jumps.csv").open("w", newline="") as output:
-        writer = csv.writer(output, lineterminator="\n")
-        writer.writerow(
-            (
-                "net",
-                "receiver",
-                "layer",
-                "prior_multiple",
-                "x1_dbu",
-                "y1_dbu",
-                "x2_dbu",
-                "y2_dbu",
-            )
-        )
-        writer.writerows(rows)
+    (args.outdir / "ram.def").write_text(routed)
+    write_jumps(args.outdir / "jumps.csv", rows)
     print(
         f"Placed {len(rows)} candidate jumps for {len(failures)} nets above {args.multiple}×."
     )

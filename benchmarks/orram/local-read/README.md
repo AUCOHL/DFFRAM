@@ -89,7 +89,120 @@ make -C verification gate-level VARIANT=1RW1R LOCAL_DUAL_READ=1 WORDS="$words" \
     GATE_NETLIST="$views/nl/$top.nl.v"
 ```
 
+## Build a new route with automatic repairs
+
+A full `--local-dual-read` build runs
+[`DFFRAM.RepairLocalRead`](../../../librelane_plugin_dffram/scripts/local_read_repair.py)
+between detailed routing and extraction. It checks the actual DEF at the
+nominal antenna limit, inserts jumpers up to met4 and rechecks the route.
+It can move a contact at a recognized li1 pin edge while keeping the cell
+and original met1 connection in place. It stops on an unresolved antenna
+or routing violation. No downloaded layout or patch is an input.
+
+On the default met4 stack, the [read-path repair](../../../librelane_plugin_dffram/scripts/read_pair_routes.py)
+also looks for detours over 64 µm on the weak pairwise AOI outputs.
+This length is a screening threshold. Extracted timing determines whether
+the route passes. The router preserves both contacts and their pin access,
+searches nearby tracks for a shorter path and reroutes the crossing
+segment of a stronger registered output. On the 256-word build this
+shortened two read nets from 87.06 to 28.48 µm and from 150.34 to
+44.02 µm. Both met the 0.75 ns slew limit after extraction. The step
+rechecks the revised DEF before accepting it.
+
+### Fresh compiler results
+
+These results use LibreLane 2.4.2 with OpenROAD `edf00dff99`, SKY130A HD
+and open_pdks `8afc8346a57fe1ab7934ba5a6056ea8b43078e71`. The 128-word
+run used five detailed routing threads and the 256-word run used nine.
+The repair step starts from each compiler run's own detailed DEF.
+Counts and wire choices may change with other routes.
+
+| Words × bits | Initial antenna nets / pins | Jumpers | Contact moves | Shortened read nets | Final antenna nets / pins | Peak / limit, before → after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 128 × 32 | 19 / 23 | 33 | 6 | 0 | 0 / 0 | 2.9724× → 0.993075× |
+| 256 × 32 | 40 / 48 | 83 | 12 | 2 | 0 / 0 | 2.379225× → 0.99345× |
+
+The final gate netlist was unchanged in each build. Both ports passed
+all 16 byte masks at every address in RTL, the routed netlist and the
+netlist regenerated after reopening the DEF. Both children passed siPath
+without waivers. Independent routing, Magic DRC, KLayout DRC, density
+and stream-out XOR reported zero markers or differences. KLayout and
+Netgen LVS matched. For a standalone child, siPath treats density as
+informational and skips the absent harness. Setup, hold, slew, fanout
+and capacitance passed at all nine corners.
+
+| Words × bits | Area (µm²) | TT period (ns) | TT workload power (mW) | Worst setup / hold slack (ns) | Wins vs. registered ORRAM |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 128 × 32 | 166,615 | 9.031 | 2.462 | +1.710 / +0.586 | 9/9 |
+| 256 × 32 | 331,576 | 10.201 | 3.789 | +1.573 / +1.342 | 9/9 |
+
+Each win requires less area, a shorter setup-limited period and lower
+estimated workload power at the same corner. The comparison uses
+OpenROAD `93e80ffb10`, nominal RC at 1.80 V and 25 °C for TT, and the
+[common activity and timing constraints](#check-a-finished-route).
+The downloadable archives above still contain their original routes.
+[Compiler verification and hashes](./compiler-signoff.csv) · [All 18 comparisons](./compiler-corners.csv)
+
+### Test parents for fresh compiler views
+
+We also tested the [siPath plugin's one-macro parent](https://github.com/shalan/sipath/tree/41e90fe8fa1422fb68a6412394260e16ef7496ec/plugins/dffram/sipath_dffram)
+with each new child. The parent RTL, SDC and template came from the
+plugin. We bound each instance to the fresh GDS, LEF, SPICE, powered
+netlist and nine Liberty models from the compiler, with the child
+signoff result in `macro.yaml`. These are direct connections to a
+single RAM with a parent power grid and a 16.5 ns clock. Both layouts
+passed routing, antenna, DRC, density, both LVS checks and all nine
+timing corners without waivers. A different parent needs its own signoff.
+
+| Child | Parent die (µm) | Routing DRC | Antenna | Worst setup / hold slack (ns) |
+| --- | ---: | ---: | ---: | ---: |
+| 128 × 32 | 490 × 540 | 0 | 0 | +2.614 / +0.628 |
+| 256 × 32 | 490 × 976 | 0 | 0 | +1.448 / +1.381 |
+
+### Run the compiler
+
+From the repository root in the LibreLane environment, export `PDK_ROOT`
+and choose 128 or 256 words. The optional `--antenna-feedback 1` adds a
+second audit on the accepted database.
+
+```sh
+set -eu
+words=128
+top=RAM${words}_1RW1R
+bench="$PWD/benchmarks/orram"
+./dffram.py --manual-pdk --pdk-root "$PDK_ROOT" -p sky130A -s sky130_fd_sc_hd \
+    -v 1RW1R --latch --local-dual-read --antenna-feedback 1 \
+    --run-tag automatic "${words}x32"
+product="$PWD/products/$top"
+make -C verification rtl-x32 gate-level WORDS="$words" VARIANT=1RW1R \
+    LOCAL_DUAL_READ=1 GATE_NETLIST="$product/nl/$top.nl.v"
+route="$PWD/automatic-$words"
+mkdir "$route"
+cp "$product/def/$top.def" "$route/ram.def"
+cp "$product/odb/$top.odb" "$route/ram.odb"
+cp "$product/nl/$top.nl.v" "$route/ram.v"
+cp "$product/sdc/$top.sdc" "$route/ram.sdc"
+cp "$bench/local-read/$top.yaml" "$route/child.yaml"
+```
+
+Run `sipath run "$route/child.yaml" "$route/signoff"` in the siPath
+environment with its DFFRAM plugin installed. The YAML files in this
+directory select the regression checks for the default macro footprints.
+For a different footprint, use the plugin's `sipath-dffram import` on the
+compiler run directory to get the actual die coordinates. To run the
+compiler from the plugin, point `--dffram-root` at this checkout, for example
+
+```sh
+sipath-dffram build 256x32 runs/dual-compiler --variant 1RW1R --local-dual-read \
+    --dffram-root "$PWD" --pdk-root "$PDK_ROOT" > dual.yaml
+sipath run dual.yaml runs/dual-child
+```
+
 ## Reproduce the layout
+
+The following steps reproduce the **published archives** with the
+comparison router. The archived patches apply only to those exact DEFs.
+For a new compiler build, use the [automatic flow](#build-a-new-route-with-automatic-repairs).
 
 Use SKY130A HD with open_pdks `8afc8346a57fe1ab7934ba5a6056ea8b43078e71`.
 Run from the repository root with `PDK_ROOT` pointing to the directory
@@ -135,8 +248,9 @@ export SDC="$PWD/products/$top/sdc/$top.sdc"
 
 ### Replay the final wire repairs
 
-The compiler generates the circuit, placement and receiver diodes.
-Signoff covers the **specific repaired routes** in the archives. The
+This comparison flow stops the compiler after power grid generation
+and routes separately. The signoff data in the download table covers
+the **specific repaired routes** in the archives. The
 independent check above can stop on local interconnect markers after
 the router reports zero violations. Inspect the saved reports before
 proceeding. Both detailed routes initially reported zero violations.
@@ -256,7 +370,7 @@ LOCAL_DUAL_READ=1 sh "$bench/signoff_dual.sh" "$words" "$route" - "$route/physic
 sh "$bench/local-read/views.sh" "$words" "$route" "$route/models"
 ```
 
-Run siPath with the [DFFRAM plugin](https://github.com/shalan/sipath/tree/2744d1d7eb3b54e5f34960e98c61d92ca9dacfbc/plugins/dffram)
+Run siPath with the [DFFRAM plugin](https://github.com/shalan/sipath/tree/41e90fe8fa1422fb68a6412394260e16ef7496ec/plugins/dffram)
 installed. Use the configuration that matches the die and the reopened
 `ram.odb`, `ram.v` and `ram.sdc`. The child flow runs extraction, layout
 and electrical checks. Its score applies to the standalone child.

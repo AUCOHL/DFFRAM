@@ -13,13 +13,22 @@ from . import steps as DFFRAM
 class DFFRAMFlow(SequentialFlow):
     config_vars = [
         Variable(
+            "DFFRAM_REPAIR_LOCAL_READ",
+            bool,
+            "Close SKY130 HD local read routes before extraction.",
+            default=False,
+        ),
+        Variable(
             "DFFRAM_ANTENNA_FEEDBACK",
             bool,
             "Audit detailed routing and identify inputs for receiver-diode placement.",
             default=False,
-        )
+        ),
     ]
-    gating_config_vars = {DFFRAM.AntennaFeedback.id: ["DFFRAM_ANTENNA_FEEDBACK"]}
+    gating_config_vars = {
+        DFFRAM.RepairLocalRead.id: ["DFFRAM_REPAIR_LOCAL_READ"],
+        DFFRAM.AntennaFeedback.id: ["DFFRAM_ANTENNA_FEEDBACK"],
+    }
     Steps = [
         Yosys.Synthesis,
         Misc.LoadBaseSDC,
@@ -36,6 +45,7 @@ class DFFRAMFlow(SequentialFlow):
         OpenROAD.STAMidPNR,
         OpenROAD.DetailedRouting,
         Checker.TrDRC,
+        DFFRAM.RepairLocalRead,
         DFFRAM.AntennaFeedback,
         Odb.ReportDisconnectedPins,
         Checker.DisconnectedPins,

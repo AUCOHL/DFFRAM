@@ -308,6 +308,12 @@ def build_ram(
             "GPL_CELL_PADDING": 0,
             "DPL_CELL_PADDING": 0,
             "RT_MAX_LAYER": rt_max_layer,
+            # The local trees use the full routing capacity below the parent layer.
+            **(
+                {"GRT_ADJUSTMENT": 0, "DFFRAM_REPAIR_LOCAL_READ": True}
+                if local_dual_read
+                else {}
+            ),
             "GRT_ALLOW_CONGESTION": True,
             "PDK": pdk,
             "STD_CELL_LIBRARY": scl,
