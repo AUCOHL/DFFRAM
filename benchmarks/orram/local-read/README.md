@@ -50,6 +50,37 @@ the total receiver count on each protected net to ten.
 [Cell-level RTL](../../../platforms/sky130A/sky130_fd_sc_hd/local_dual_read.v) ·
 [Placer](../../../librelane_plugin_dffram/scripts/odbpy/placeram/local_read.py)
 
+## Use the release archive
+
+The [SKY130 release archive](https://github.com/AUCOHL/DFFRAM/releases/latest/download/merged-artifacts.tgz)
+uses one directory per configuration. Releases after `2027.01.02` include
+`128x32_1RW1R` and `256x32_1RW1R`. With an older archive, use the
+[standalone bundles](#use-the-published-views) below.
+
+To extract just the 512 B macro, run the following commands beside
+`merged-artifacts.tgz`. Set `words=256` for 1 KiB.
+
+```sh
+set -eu
+words=128
+top=RAM${words}_1RW1R
+dir="artifacts/merged-artifacts/${words}x32_1RW1R"
+tar -xzf merged-artifacts.tgz "$dir"
+views="$PWD/$dir"
+(cd "$views" && shasum -a 256 -c SHA256SUMS)
+```
+
+Use `$views` directly as the siPath views directory. The top module
+remains `RAM128_1RW1R` or `RAM256_1RW1R`. The release job simulates the
+published routed netlist and checks the extracted files against the
+standalone bundle, including `macro.yaml`, `manifest.json` and all timing
+corners. It builds and tests a fresh route separately.
+
+Use **OpenSTA 3.1.0** for SDF readback of these two macros. That version
+annotated all cell delays, interconnect delays and timing checks in the
+18 SDFs. The OpenSTA 2.6.0 reader in LibreLane 2.4.2 reported missing
+pulse-width annotations on the 128-word fast/max-RC file.
+
 ## Use the published views
 
 From the repository root, select a published depth and verify the bundle.

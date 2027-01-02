@@ -101,7 +101,6 @@ jobs:
           - { count: "256", width: "16", variant: "DEFAULT" }
           # - { count: "256", width: "16", variant: "1RW1R" } # Timeout
           - { count: "256", width: "32", variant: "DEFAULT" }
-          #- { count: "256", width: "32", variant: "1RW1R" } # Timeout
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -230,6 +229,7 @@ jobs:
           grep -q 'sky130_fd_sc_hd__diode_2 DFFRAM_ANTENNA_' "$netlist"
           make -C verification gate-level VARIANT=1RW1R LOCAL_DUAL_READ=1 GATE_NETLIST="$netlist"
       - name: Verify published local 1RW1R routed views and simulate the packaged gates
+        id: verified_dual
         if: (matrix.count == '128' || matrix.count == '256') && matrix.width == '32' && matrix.variant == 'DEFAULT'
         env:
           WORDS: ${{ matrix.count }}
@@ -246,6 +246,17 @@ jobs:
             .verified.ppa_wins == 9 and .verified.setup_hold_drv_corners == 9' "$views/manifest.json"
           make -C verification gate-level VARIANT=1RW1R LOCAL_DUAL_READ=1 \
             GATE_NETLIST="$views/nl/$dual.nl.v"
+          echo "views=$views" >> "$GITHUB_OUTPUT"
+      # Keep the exact signed-off views, including the siPath manifest. The next
+      # placement test can overwrite products/RAM128_1RW1R with a partial build.
+      - name: Upload verified SKY130 1RW1R views
+        if: steps.verified_dual.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.count }}x32_1RW1R
+          path: ${{ steps.verified_dual.outputs.views }}
+          if-no-files-found: error
+          overwrite: true
       - name: Verify receiver-directed diode placement and gates
         if: matrix.count == '128' && matrix.width == '32' && matrix.variant == 'DEFAULT'
         run: |
@@ -370,4 +381,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$NEW_TAG" merged-artifacts.tgz --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "$NEW_TAG" --notes "Hardened macro views grouped by size and port variant."
+            --target "$GITHUB_SHA" --title "$NEW_TAG" \
+            --notes "SKY130 HD views grouped by size and port variant. Includes 128x32_1RW1R and 256x32_1RW1R with siPath macro.yaml, signoff reports and nine timing corners. Use OpenSTA 3.1.0 for dual-port SDF readback."

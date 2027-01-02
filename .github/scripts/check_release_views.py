@@ -3,8 +3,11 @@
 """Check the macro interfaces in the downloaded release against the hardening matrix."""
 
 import argparse
+import hashlib
+import json
 import math
 import re
+import tarfile
 from pathlib import Path
 
 import klayout.db as kdb
@@ -58,8 +61,95 @@ def match(path, text, pattern):
     return result
 
 
+def check_local_read(directory, top):
+    """Bind the release to the exact routed files tested by the hardening job."""
+    reference = (
+        Path(__file__).resolve().parents[2]
+        / "benchmarks"
+        / "orram"
+        / "local-read"
+        / f"{top}-views.tar.xz"
+    )
+    with tarfile.open(reference, "r:xz") as bundle:
+        checksums = bundle.extractfile(f"{top}/SHA256SUMS").read()
+    if (directory / "SHA256SUMS").read_bytes() != checksums:
+        raise ValueError(f"{top}: checksum list differs from the verified bundle")
+
+    # Check completeness too. sha256sum -c alone accepts extra or stale files.
+    files = {
+        path.relative_to(directory).as_posix()
+        for path in directory.rglob("*")
+        if path.is_file()
+    }
+    expected = {"SHA256SUMS"}
+    for row in checksums.decode().splitlines():
+        digest, name = row.split("  ", 1)
+        if name not in files or name in expected:
+            raise ValueError(f"{top}: missing or duplicate file {name}")
+        path = directory / name
+        if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"{top}: changed view {name}")
+        expected.add(name)
+    if files != expected:
+        raise ValueError(f"{top}: unexpected files {sorted(files - expected)}")
+
+    manifest = json.loads((directory / "manifest.json").read_text())
+    verified = manifest["verified"]
+    (macro,) = yaml.safe_load((directory / "macro.yaml").read_text())["macros"]
+    verdict = macro["signoff"]
+    if (
+        manifest["macro"] != top
+        or manifest["process"] != "sky130A/sky130_fd_sc_hd"
+        or verdict["pass"] is not True
+        or verdict["failures"] != []
+        or verified["sipath_pass"] is not True
+        or verified["all_nets_routed"] is not True
+        or verified["sipath_netgen_match"] is not True
+        or verified["sipath_klayout_lvs_match"] is not True
+        or verified["rtl_all_masks"] != "pass"
+        or verified["routed_all_masks"] != "pass"
+        or any(
+            verified[key] != 0
+            for key in (
+                "antenna_nets",
+                "antenna_pins",
+                "independent_routing_drc",
+                "magic_drc",
+                "klayout_drc",
+                "klayout_density",
+                "streamout_xor",
+                "lvs_errors",
+                "sipath_slew",
+                "sipath_cap",
+                "sipath_fanout",
+            )
+        )
+        or not 0 < verified["antenna_peak_multiple"] <= 1
+        or verified["setup_hold_drv_corners"] != 9
+        or verified["linked_liberty_corners"] != 9
+        or verified["sdf_readback_corners"] != 9
+    ):
+        raise ValueError(f"{top}: missing or failed SKY130 1RW1R signoff")
+
+    corners = {}
+    for pvt in ("ff_n40C_1v95", "tt_025C_1v80", "ss_100C_1v60"):
+        for rc in ("min", "nom", "max"):
+            corner = f"{rc}_{pvt}"
+            stem = f"{corner}/{top}__{corner}"
+            corners[f"{pvt[:2]}_{rc}"] = f"lib/{stem}.lib"
+            if f"sdf/{stem}.sdf" not in files or f"spef/{rc}/{top}.spef" not in files:
+                raise ValueError(f"{top}: incomplete timing views at {corner}")
+    if macro["lib"] != corners or not set(corners.values()) <= files:
+        raise ValueError(f"{top}: incorrect siPath timing corner mapping")
+    for key, view in (("lef", "lef"), ("gds", "gds"), ("cdl", "spice")):
+        if macro[key] != f"{view}/{top}.{view}" or macro[key] not in files:
+            raise ValueError(f"{top}: wrong or missing siPath {key} view")
+
+
 def check_configuration(directory, words, width, variant):
     top, expected = interface(words, width, variant)
+    if variant == "1RW1R":
+        check_local_read(directory, top)
     path = directory / "lef" / f"{top}.lef"
     lef = path.read_text()
     match(path, lef, rf"^MACRO {top}\s*$")
@@ -147,6 +237,9 @@ def main():
     expected = {
         f"{row['count']}x{row['width']}_{row['variant']}": row for row in matrix
     }
+    # These artifacts share their hardening jobs with the x32 single-port RAMs.
+    for words in (128, 256):
+        expected[f"{words}x32_1RW1R"] = dict(count=words, width=32, variant="1RW1R")
     actual = {path.name for path in args.directory.iterdir()}
     if actual != expected.keys():
         raise ValueError(
